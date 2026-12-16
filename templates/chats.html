@@ -1138,7 +1138,7 @@
             </a>
             {% elif info %}
             <p class="chat-info__note">
-              {% if semantic_used %}语义 + 原文排序{% elif info.semantic_available %}关键词匹配（语义请求暂不可用）{% else %}关键词匹配{% endif %}
+              {% if semantic_used %}语义 + 原文排序{% elif info.semantic_available %}关键词匹配（语义请求暂不可用）{% else %}关键词匹配（向量语义未启用）{% endif %}
             </p>
             {% endif %}
             {% if info %}
