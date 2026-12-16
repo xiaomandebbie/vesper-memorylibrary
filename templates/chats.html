@@ -1138,7 +1138,13 @@
             </a>
             {% elif info %}
             <p class="chat-info__note">
-              {% if semantic_used %}语义 + 原文排序{% elif info.semantic_available %}关键词匹配（语义请求暂不可用）{% else %}关键词匹配（向量语义未启用）{% endif %}
+              {% if q %}
+                {% if semantic_used %}语义 + 原文排序{% elif info.semantic_available %}关键词匹配（语义请求暂不可用）{% else %}关键词匹配（向量语义未启用）{% endif %}
+              {% elif info.semantic_available %}
+                向量语义检索已开启，输入关键词或描述开始检索
+              {% else %}
+                向量语义检索未开启，当前按关键词检索
+              {% endif %}
             </p>
             {% endif %}
             {% if info %}

@@ -305,6 +305,11 @@ class AppSmokeTests(unittest.TestCase):
         self.login()
 
         with mock.patch("app.embed_text", return_value=[1.0, 0.0, 0.0]):
+            empty = self.client.get("/chats")
+            self.assertEqual(empty.status_code, 200)
+            empty_html = empty.get_data(as_text=True)
+            self.assertIn("向量语义检索已开启", empty_html)
+            self.assertNotIn("语义请求暂不可用", empty_html)
             page = self.client.get("/chats?q=zzz")
             self.assertEqual(page.status_code, 200)
             self.assertIn("语义 + 原文排序", page.get_data(as_text=True))
@@ -349,6 +354,8 @@ class AppSmokeTests(unittest.TestCase):
         self.assertNotIn('class="chat-footer"', html)
         self.assertIn("chat-shelf-bg.jpg", html)
         self.assertIn("聊天原文", html)
+        self.assertIn("向量语义检索未开启", html)
+        self.assertNotIn("语义请求暂不可用", html)
 
         searched = self.client.get("/chats?q=书店")
         self.assertEqual(searched.status_code, 200)
