@@ -324,6 +324,7 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(shelf.status_code, 200)
         self.assertEqual(shelf.headers.get("Content-Encoding"), "gzip")
         self.assertLess(len(shelf.data), 120000)
+        shelf.close()
 
         first = self.client.get(
             "/proto/js/memory-library-data.js",
@@ -334,6 +335,7 @@ class AppSmokeTests(unittest.TestCase):
         etag = first.headers.get("ETag")
         self.assertTrue(etag)
         self.assertEqual(first.headers.get("Cache-Control"), "no-cache")
+        first.close()
 
     def test_postcard_embedded_mode_and_reader_activity(self) -> None:
         self.login()
