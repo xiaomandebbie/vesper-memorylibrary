@@ -202,6 +202,7 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(memory["date"], "2026.02.01")
         self.assertIn("聊天", memory["story"])
         self.assertIn("notes", memory)
+        self.assertTrue(payload["DETAILS"])
         self.assertEqual(len(payload["SURFACING"]["heart"]["entries"]), 1)
         self.assertIn("TAG_GRAPH", payload)
         self.assertEqual(len(payload["TAG_GRAPH"]["nodes"]), 1)
@@ -215,6 +216,7 @@ class AppSmokeTests(unittest.TestCase):
         )
         summary_memory = next(iter(summary_payload["MEMORIES"].values()))
         self.assertEqual(summary_memory["title"], "真实记忆")
+        self.assertFalse(summary_payload["DETAILS"])
         for key in ("story", "notes", "annotations", "history"):
             self.assertNotIn(key, summary_memory)
 

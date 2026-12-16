@@ -285,15 +285,15 @@
       try {
         if (window.parent !== window && window.parent.MemoryLibraryData) {
           const parentData = window.parent.MemoryLibraryData;
-          if (parentData.TODAY === shanghaiDay(new Date())) {
+          if (parentData.TODAY === shanghaiDay(new Date()) && parentData.DETAILS === true) {
             window.MemoryLibraryData = parentData;
             return;
           }
         }
       } catch (error) {}
-document.write('<script src="js/memory-library-data.js?v=20261216r"><\/script>');
+document.write('<script src="js/memory-library-data.js?v=20261217a"><\/script>');
     })();
   </script>
-<script src="js/float.js?v=20261216r"></script>
+<script src="js/float.js?v=20261217a"></script>
 </body>
 </html>

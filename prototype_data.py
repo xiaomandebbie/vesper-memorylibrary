@@ -891,6 +891,7 @@ def build_prototype_payload(
         "SURFACING": surfacing,
         "BOOKS": books,
         "REAL": True,
+        "DETAILS": bool(include_details),
     }
 
 

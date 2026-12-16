@@ -567,9 +567,9 @@
 
   function memoryViewAsBook(memoryId) {
     const memory = MEMORIES[memoryId];
-    if (!memory) return floatingFrameView("float.html?v=20261216r", "记忆浮现：三本记忆手册", "记忆浮现");
+    if (!memory) return floatingFrameView("float.html?v=20261217a", "记忆浮现：三本记忆手册", "记忆浮现");
     return floatingFrameView(
-      "float.html?memory=" + encodeURIComponent(memoryId) + "&v=20261216r",
+      "float.html?memory=" + encodeURIComponent(memoryId) + "&v=20261217a",
       memory.title + " · 翻开的记忆",
       "记忆：" + memory.title
     );
@@ -580,7 +580,7 @@
       case "countdown":
         return countdownView();
       case "surfacing":
-    return floatingFrameView("float.html?v=20261216r", "记忆浮现：三本记忆手册", "记忆浮现");
+    return floatingFrameView("float.html?v=20261217a", "记忆浮现：三本记忆手册", "记忆浮现");
       case "visualization":
         return visualizationView();
       case "library":
