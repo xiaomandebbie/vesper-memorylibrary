@@ -52,6 +52,7 @@ from prototype_data import (
     build_profiles,
     build_prototype_payload,
     build_shelf_books,
+    effective_activity_weights,
     memory_history,
     split_story_sentences,
 )
@@ -145,6 +146,18 @@ def init_db() -> None:
             except sqlite3.OperationalError as error:
                 if "duplicate column name" not in str(error).lower():
                     raise
+    memory_columns = {row["name"] for row in db.execute("PRAGMA table_info(memories)")}
+    for column, ddl in (
+        ("view_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("search_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("feedback_score", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if column not in memory_columns:
+            try:
+                db.execute(f"ALTER TABLE memories ADD COLUMN {column} {ddl}")
+            except sqlite3.OperationalError as error:
+                if "duplicate column name" not in str(error).lower():
+                    raise
     db.execute("PRAGMA journal_mode = WAL")
     db.commit()
 
@@ -176,6 +189,7 @@ ACTIVITY_VERBS = {
     "restore_memory": "恢复了",
     "invite_reader": "邀请了",
     "trigger_wechat_update": "触发了",
+    "feedback_chat": "反馈了",
 }
 CLIENT_ACTIVITY_ACTIONS = {"read_memory", "search_memory"}
 
@@ -546,6 +560,13 @@ def get_daily_picks(db: sqlite3.Connection, pick_date: str) -> list[dict]:
     ]
     if not candidates:
         return []
+    activity_weights = effective_activity_weights(db)
+    for item in candidates:
+        info = activity_weights.get(int(item["id"]))
+        item["effective_weight"] = (
+            info["effective_weight"] if info else float(item["weight"] or 0)
+        )
+    candidates.sort(key=lambda item: (-item["effective_weight"], item["id"]))
 
     today = date.fromisoformat(pick_date)
     today_md = pick_date[5:]
@@ -573,7 +594,7 @@ def get_daily_picks(db: sqlite3.Connection, pick_date: str) -> list[dict]:
             break
         weights: list[float] = []
         for item in pool:
-            weight = max(float(item["weight"]), 0.5)
+            weight = max(float(item["effective_weight"]), 0.5)
             last = item["last_surfaced_at"]
             if last:
                 try:
@@ -1118,6 +1139,15 @@ def library():
     selected_tag = (request.args.get("tag") or "").strip().lower()
     sort = request.args.get("sort") or "updated"
     memories = all_memories(db)
+    activity_weights = effective_activity_weights(db)
+    for memory in memories:
+        info = activity_weights.get(int(memory["id"]))
+        if info:
+            memory["effective_weight"] = info["effective_weight"]
+            memory["weight_boost"] = info["boost"]
+        else:
+            memory["effective_weight"] = float(memory["weight"] or 0)
+            memory["weight_boost"] = 0.0
     tag_counts: dict[str, int] = {}
     for memory in memories:
         for tag in memory["tags"]:
@@ -1147,7 +1177,7 @@ def library():
             if not keyword_hit and similarity < 0.32:
                 continue
             score = (0.55 if keyword_hit else 0.0) + max(similarity, 0.0) * 0.55
-            score += memory["weight"] * 0.02
+            score += memory["effective_weight"] * 0.02
             scored.append((score, memory))
         scored.sort(key=lambda item: (item[0], item[1]["updated_at"]), reverse=True)
         results = [memory for _score, memory in scored]
@@ -1163,11 +1193,22 @@ def library():
                 reverse=True,
             )
         elif sort == "weight":
-            results = sorted(filtered, key=lambda memory: memory["weight"], reverse=True)
+            results = sorted(
+                filtered,
+                key=lambda memory: memory["effective_weight"],
+                reverse=True,
+            )
         else:
             results = filtered
 
     if query:
+        for memory in results[:24]:
+            if memory.get("status") == "approved":
+                db.execute(
+                    "UPDATE memories SET search_count = search_count + 1 WHERE id = ?",
+                    (memory["id"],),
+                )
+        db.commit()
         log_activity(
             "search_memory",
             target_type="library",
@@ -1230,6 +1271,22 @@ def chats():
         info, results, semantic_used = chat_runtime_info(db), [], False
     else:
         info, results, semantic_used = search_chat_with_context(db, query, limit=6)
+    if query and results:
+        memory_db = get_db()
+        linked_ids: set[int] = set()
+        for result in results:
+            try:
+                linked_ids.update(
+                    _linked_memory_ids_for_chunk(memory_db, db, int(result["id"]))
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+        if linked_ids:
+            memory_db.executemany(
+                "UPDATE memories SET search_count = search_count + 1 WHERE id = ?",
+                [(memory_id_item,) for memory_id_item in sorted(linked_ids)],
+            )
+            memory_db.commit()
     if focus is not None:
         log_activity(
             "read_chat",
@@ -1341,9 +1398,22 @@ def memory_new():
 @bp.route("/memories/<int:memory_id>")
 @login_required
 def memory_detail(memory_id: int):
-    memory = get_memory(get_db(), memory_id)
+    db = get_db()
+    memory = get_memory(db, memory_id)
     if not memory:
         abort(404)
+    db.execute(
+        "UPDATE memories SET view_count = view_count + 1 WHERE id = ?",
+        (memory_id,),
+    )
+    db.commit()
+    weights = effective_activity_weights(db)
+    info = weights.get(int(memory_id), {})
+    memory["effective_weight"] = info.get("effective_weight", float(memory["weight"]))
+    memory["weight_boost"] = info.get("boost", 0.0)
+    memory["view_count"] = info.get("view_count", memory.get("view_count", 0) + 1)
+    memory["search_count"] = info.get("search_count", memory.get("search_count", 0))
+    memory["feedback_score"] = info.get("feedback_score", memory.get("feedback_score", 0))
     log_activity(
         "read_memory",
         target_type="memory",
@@ -2154,6 +2224,76 @@ def chat_search_api():
     )
 
 
+def _linked_memory_ids_for_chunk(
+    db: sqlite3.Connection,
+    chat_db: sqlite3.Connection,
+    chunk_id: int,
+) -> list[int]:
+    chunk = chat_db.execute(
+        "SELECT start_message_id, end_message_id FROM chat_chunks WHERE id = ?",
+        (chunk_id,),
+    ).fetchone()
+    if not chunk:
+        return []
+    message_ids = set(range(int(chunk["start_message_id"]), int(chunk["end_message_id"]) + 1))
+    linked: list[int] = []
+    for row in db.execute(
+        """
+        SELECT id, source_ref FROM memories
+        WHERE deleted_at IS NULL AND status = 'approved'
+          AND source_ref IS NOT NULL AND source_ref <> ''
+        """
+    ):
+        ref = parse_source_ref(row["source_ref"])
+        ids: set[int] = set()
+        for value in ref.get("source_message_ids") or []:
+            try:
+                ids.add(int(value))
+            except (TypeError, ValueError):
+                continue
+        if ids & message_ids:
+            linked.append(int(row["id"]))
+    return linked
+
+
+@bp.route("/api/chat-feedback", methods=["POST"])
+@api_login_required
+def chat_feedback():
+    vote = (request.form.get("vote") or "").strip()
+    if vote not in {"relevant", "irrelevant"}:
+        return jsonify({"ok": False, "error": "invalid_vote"}), 400
+    try:
+        chunk_id = int(request.form.get("chunk_id") or "")
+    except ValueError:
+        return jsonify({"ok": False, "error": "invalid_chunk"}), 400
+    chat_db = get_chat_db()
+    if chat_db is None:
+        return jsonify({"ok": False, "error": "chat_index_missing"}), 503
+    chunk = chat_db.execute(
+        "SELECT id FROM chat_chunks WHERE id = ?", (chunk_id,)
+    ).fetchone()
+    if not chunk:
+        return jsonify({"ok": False, "error": "chunk_not_found"}), 404
+    db = get_db()
+    linked = _linked_memory_ids_for_chunk(db, chat_db, chunk_id)
+    delta = 1 if vote == "relevant" else -1
+    if linked:
+        db.executemany(
+            "UPDATE memories SET feedback_score = feedback_score + ? WHERE id = ?",
+            [(delta, memory_id) for memory_id in linked],
+        )
+        db.commit()
+    query = (request.form.get("query") or "").strip()[:500]
+    log_activity(
+        "feedback_chat",
+        target_type="chat",
+        target_id=str(chunk_id),
+        title="对话原文反馈",
+        detail=(("相关" if vote == "relevant" else "不相关") + ((" · " + query) if query else ""))[:1200],
+    )
+    return jsonify({"ok": True, "linked": len(linked), "vote": vote})
+
+
 @bp.route("/api/activity", methods=["POST"])
 @login_required
 def api_activity():
@@ -2167,12 +2307,18 @@ def api_activity():
     if action == "read_memory":
         memory = None
         if target_id.isdigit():
-            memory = get_db().execute(
+            db = get_db()
+            memory = db.execute(
                 "SELECT id, title FROM memories WHERE id = ? AND deleted_at IS NULL",
                 (int(target_id),),
             ).fetchone()
         if not memory:
             return jsonify({"ok": False, "error": "memory_not_found"}), 404
+        db.execute(
+            "UPDATE memories SET view_count = view_count + 1 WHERE id = ?",
+            (int(memory["id"]),),
+        )
+        db.commit()
         target_type = "memory"
         target_id = str(memory["id"])
         title = memory["title"]

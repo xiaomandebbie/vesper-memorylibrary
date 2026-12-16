@@ -24,8 +24,9 @@
       <input type="date" name="event_date" value="{{ form.event_date or '' }}">
     </label>
     <label class="field field-narrow">
-      <span>重要度（1–10）</span>
+      <span>手动权重（1–10）</span>
       <input type="number" name="weight" min="1" max="10" value="{{ form.weight or 5 }}">
+      <small class="hint">查看、搜索和对话反馈会额外积累成长值，不会覆盖这里的手动权重。</small>
     </label>
   </div>
 

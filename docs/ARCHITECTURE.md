@@ -26,6 +26,17 @@ Browser
 
 The daily heart list uses a connection-aware weighted pick: each memory's human-set weight is multiplied by a normalized value derived from the mean co-occurrence strength of its tags. The graph is rebuilt from the current approved memories on every payload build, so new keywords enter the network automatically.
 
+## Memory growth and feedback
+
+`memories.weight` is the human-adjustable 1–10 baseline. Three counters (`view_count`, `search_count`, `feedback_score`) feed a derived effective weight:
+
+- views and search hits use logarithmic growth, so frequent activity has diminishing returns;
+- feedback scores add or subtract a small amount;
+- a memory also inherits a share of the growth of first-degree related memories sharing a tag;
+- the total auto correction is capped, and the effective weight is clamped to 1–10.
+
+`apply_activity_weights()` computes this in the prototype payload, while `effective_activity_weights()` provides the same map to the server-rendered memory library and daily picks. The chat results page posts relevance feedback to `/api/chat-feedback`; linked memories are found through `source_ref.source_message_ids`. Feedback is also written to the activity log.
+
 `chat_search.py` reads the separate `chat.db`, provides FTS5 keyword retrieval and optional semantic ranking with cached embeddings. `chat_stats.py` also reads `chat.db` only, and writes the small visualization payload.
 
 ## Data directories

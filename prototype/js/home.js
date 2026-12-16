@@ -420,7 +420,6 @@
           '<span class="menu-item__no">' + esc(group.no) + "</span>" +
           '<span class="menu-item__name">' + esc(group.title) + "</span>" +
           '<span class="menu-item__en">' + esc(group.en) + "</span>" +
-          '<span class="menu-item__arrow" aria-hidden="true">↗</span>' +
         "</button>"
       );
     }).join("");
@@ -434,7 +433,6 @@
             '<span class="menu-item__no">06</span>' +
             '<span class="menu-item__name">聊天原文</span>' +
             '<span class="menu-item__en">PRIVATE TRANSCRIPT</span>' +
-            '<span class="menu-item__arrow" aria-hidden="true">↗</span>' +
           "</button>"
         )
         : "";
@@ -445,7 +443,6 @@
             '<span class="menu-item__no">07</span>' +
             '<span class="menu-item__name">馆长日志</span>' +
             '<span class="menu-item__en">CURATOR\'S LOG</span>' +
-            '<span class="menu-item__arrow" aria-hidden="true">↗</span>' +
           "</a>"
         )
         : "";
@@ -460,7 +457,6 @@
               '<span class="menu-item__no">08</span>' +
               '<span class="menu-item__name">退出登录</span>' +
               '<span class="menu-item__en">SIGN OUT</span>' +
-              '<span class="menu-item__arrow" aria-hidden="true">↗</span>' +
             "</button>" +
           "</form>"
         )
@@ -550,9 +546,9 @@
 
   function memoryViewAsBook(memoryId) {
     const memory = MEMORIES[memoryId];
-    if (!memory) return floatingFrameView("float.html?v=20261216e", "记忆浮现：三本记忆手册", "记忆浮现");
+    if (!memory) return floatingFrameView("float.html?v=20261216r", "记忆浮现：三本记忆手册", "记忆浮现");
     return floatingFrameView(
-      "float.html?memory=" + encodeURIComponent(memoryId) + "&v=20261216e",
+      "float.html?memory=" + encodeURIComponent(memoryId) + "&v=20261216r",
       memory.title + " · 翻开的记忆",
       "记忆：" + memory.title
     );
@@ -563,7 +559,7 @@
       case "countdown":
         return countdownView();
       case "surfacing":
-        return floatingFrameView("float.html?v=20261216e", "记忆浮现：三本记忆手册", "记忆浮现");
+    return floatingFrameView("float.html?v=20261216r", "记忆浮现：三本记忆手册", "记忆浮现");
       case "visualization":
         return visualizationView();
       case "library":

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>聊天原文 · 记忆图书馆</title>
   <link rel="stylesheet" href="{{ url_for('main.prototype_asset', filename='css/base.css') }}?v=20261215i">
   <style>
@@ -141,27 +142,30 @@
     }
 
     .chat-close {
-      position: fixed;
+      position: absolute;
       z-index: 40;
-      top: clamp(12px, 2vw, 20px);
-      right: clamp(12px, 2vw, 20px);
+      top: 14px;
+      right: 16px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 38px;
-      height: 38px;
-      border: 1px solid rgba(61, 49, 35, .18);
-      border-radius: 50%;
-      background: #eadfc7;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
       color: #30291f;
-      box-shadow: 0 8px 26px rgba(20, 15, 9, .22);
+      box-shadow: none;
       cursor: pointer;
       font-family: var(--font-serif);
-      font-size: 25px;
+      font-size: 30px;
+      font-weight: 400;
       line-height: 1;
-      transition: background-color .2s ease, border-color .2s ease;
+      opacity: .78;
+      transition: color .2s ease, opacity .2s ease;
     }
-    .chat-close:hover { background: #f3e8d2; border-color: rgba(61, 49, 35, .38); }
+    .chat-close:hover { color: #120d08; opacity: 1; }
 
     .chat-main {
       width: min(100%, 1200px);
@@ -373,6 +377,48 @@
     .chat-badge--semantic {
       border-color: rgba(79, 111, 83, .42);
       color: rgba(61, 91, 65, .84);
+    }
+
+    .chat-feedback {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .chat-feedback__label {
+      color: rgba(20, 18, 14, .42);
+      font-size: 9px;
+      letter-spacing: .04em;
+    }
+
+    .chat-feedback__button {
+      border: 1px solid rgba(20, 18, 14, .2);
+      border-radius: 999px;
+      padding: 3px 10px;
+      background: transparent;
+      color: rgba(20, 18, 14, .64);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 9px;
+      letter-spacing: .04em;
+      transition: background-color .2s ease, border-color .2s ease;
+    }
+
+    .chat-feedback__button:hover:not(:disabled) {
+      border-color: rgba(20, 18, 14, .45);
+      background: rgba(255, 255, 255, .35);
+    }
+
+    .chat-feedback__button:disabled {
+      cursor: default;
+      opacity: .6;
+    }
+
+    .chat-feedback__state {
+      color: rgba(20, 18, 14, .48);
+      font-size: 9px;
     }
 
     .chat-locate {
@@ -984,17 +1030,17 @@
 </head>
 <body class="chat-page{% if embedded %} chat-page--embed{% endif %}">
   {% set embed_arg = 1 if embedded else None %}
-  <button
-    class="chat-close"
-    id="chatBack"
-    type="button"
-    aria-label="{% if embedded %}关闭聊天原文{% else %}关闭聊天原文并返回记忆图书馆{% endif %}"
-    title="{% if embedded %}关闭{% else %}返回记忆图书馆{% endif %}"
-    data-home-url="{{ url_for('main.prototype_home') }}"
-  >×</button>
 
   <main class="chat-main">
     <article class="chat-card">
+      <button
+        class="chat-close"
+        id="chatBack"
+        type="button"
+        aria-label="{% if embedded %}关闭聊天原文{% else %}关闭聊天原文并返回记忆图书馆{% endif %}"
+        title="{% if embedded %}关闭{% else %}返回记忆图书馆{% endif %}"
+        data-home-url="{{ url_for('main.prototype_home') }}"
+      >×</button>
       <p class="chat-card__head">Private Transcript</p>
       <div class="chat-card__inner">
         <section class="chat-sheet" aria-label="对话原文">
@@ -1063,6 +1109,12 @@
                   {% if result.focus_message_id %}
                   <a class="chat-locate" href="{{ url_for('main.chats', q=q, focus=result.focus_message_id, embed=embed_arg) }}">定位原句</a>
                   {% endif %}
+                  <span class="chat-feedback" data-chat-feedback data-chunk-id="{{ result.id }}" data-feedback-url="{{ url_for('main.chat_feedback') }}">
+                    <span class="chat-feedback__label">这段相关吗？</span>
+                    <button class="chat-feedback__button" type="button" data-chat-vote="relevant">相关</button>
+                    <button class="chat-feedback__button" type="button" data-chat-vote="irrelevant">不相关</button>
+                    <span class="chat-feedback__state" data-chat-feedback-state aria-live="polite"></span>
+                  </span>
                 </div>
                 <div class="chat-transcript" role="log" aria-label="对话片段 {{ loop.index }}">
                   {% for message in result.messages %}
@@ -1217,6 +1269,48 @@
         }
         drawPage();
       }
+
+      const feedbackTokenMeta = document.querySelector('meta[name="csrf-token"]');
+      const feedbackToken = feedbackTokenMeta ? feedbackTokenMeta.content : "";
+      const feedbackQuery =
+        new URLSearchParams(window.location.search).get("q") ||
+        ((document.querySelector('input[name="q"]') || {}).value || "");
+      document.querySelectorAll("[data-chat-feedback]").forEach(function (group) {
+        const buttons = Array.from(group.querySelectorAll("[data-chat-vote]"));
+        const state = group.querySelector("[data-chat-feedback-state]");
+        buttons.forEach(function (button) {
+          button.addEventListener("click", async function () {
+            buttons.forEach(function (item) { item.disabled = true; });
+            if (state) state.textContent = "提交中…";
+            const body = new URLSearchParams();
+            body.set("csrf_token", feedbackToken);
+            body.set("chunk_id", group.dataset.chunkId || "");
+            body.set("vote", button.dataset.chatVote || "");
+            body.set("query", feedbackQuery);
+            try {
+              const response = await fetch(group.dataset.feedbackUrl || "/api/chat-feedback", {
+                method: "POST",
+                headers: { Accept: "application/json" },
+                credentials: "same-origin",
+                body: body
+              });
+              const data = await response.json();
+              if (!response.ok || !data.ok) throw new Error(data.error || "feedback_failed");
+              const voteLabel = button.dataset.chatVote === "relevant" ? "相关" : "不相关";
+              if (state) {
+                state.textContent =
+                  "已反馈：" + voteLabel +
+                  (data.linked ? " · 影响 " + data.linked + " 条记忆" : " · 未关联记忆");
+              }
+              group.classList.add("is-voted");
+              button.setAttribute("aria-pressed", "true");
+            } catch (error) {
+              buttons.forEach(function (item) { item.disabled = false; });
+              if (state) state.textContent = "反馈失败，请重试";
+            }
+          });
+        });
+      });
 
       const root = document.getElementById("chatFocus");
       if (!root) return;

@@ -497,9 +497,17 @@
         esc(appBase + "/chats?memory=" + encodeURIComponent(memory.id)) +
         '" target="_top">查看聊天原句</a>'
       : "";
+    const effectiveWeight = Number(memory.effectiveWeight || memory.weight) || 0;
+    const weightMeta = effectiveWeight
+      ? '<span title="手动 ' + esc(String(memory.weight || 5)) +
+        ' · 查看 ' + Math.max(0, Number(memory.viewCount) || 0) +
+        ' 次 · 搜索命中 ' + Math.max(0, Number(memory.searchCount) || 0) +
+        ' 次 · 对话反馈 ' + Math.trunc(Number(memory.feedbackScore) || 0) +
+        '">当前权重 ' + effectiveWeight.toFixed(1) + "/10</span>"
+      : "";
     memoryMeta.innerHTML =
       "<span>" + esc(memory.date) + '</span><span>' + esc(memory.tags.join(" / ")) + "</span>" +
-      chatSource;
+      weightMeta + chatSource;
     memoryStory.innerHTML = storyHtml(memory);
     if (memoryHistory) memoryHistory.innerHTML = historyHtml(memory);
     detailPanel.dataset.kind = "memory";

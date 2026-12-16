@@ -11,7 +11,7 @@
     {% if note or show_weight %}
     <div class="card-kicker">
       {% if note %}<span class="pill">{{ note }}</span>{% endif %}
-      {% if show_weight %}<span class="weight-note">重要度 {{ memory.weight }}/10</span>{% endif %}
+      {% if show_weight %}<span class="weight-note">权重 {{ "%.1f"|format(memory.effective_weight if memory.effective_weight is defined else memory.weight) }}/10</span>{% endif %}
     </div>
     {% endif %}
     <h3><a href="{{ url_for('main.memory_detail', memory_id=memory.id) }}">{{ memory.title }}</a></h3>

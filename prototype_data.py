@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import random
 import re
 import sqlite3
@@ -15,10 +16,16 @@ from typing import Any
 LOCAL_TZ = timezone(timedelta(hours=8))
 SHELF_STYLES_FILE = Path(__file__).with_name("shelf_book_styles.json")
 CHAT_STATS_FILE = Path(__file__).with_name("data") / "chat_stats.json"
-SURFACING_SNAPSHOT_VERSION = 2
+SURFACING_SNAPSHOT_VERSION = 3
 TAG_GRAPH_MIN_FREQUENCY = 2
 TAG_GRAPH_FALLBACK_MIN_FREQUENCY = 1
 TAG_GRAPH_TOP_COUNT = 30
+MEMORY_VIEW_GROWTH = 0.30
+MEMORY_SEARCH_GROWTH = 0.20
+MEMORY_FEEDBACK_GROWTH = 0.30
+MEMORY_NEIGHBOR_SHARE = 0.25
+MEMORY_OWNSELF_BOOST_LIMIT = 3.0
+MEMORY_TOTAL_BOOST_LIMIT = 4.0
 
 
 def _shelf_styles() -> list[dict[str, Any]]:
@@ -110,6 +117,100 @@ def _apply_tag_link_scores(records: list[dict], graph: dict[str, Any]) -> None:
         record["pick_weight"] = (
             max(float(record.get("weight") or 0), 0.5) * (1.0 + connection)
         )
+
+
+def apply_activity_weights(records: list[dict]) -> dict[int, dict[str, float]]:
+    """Slowly grow memory weight from views, search hits and human feedback."""
+    own_boosts: dict[int, float] = {}
+    for record in records:
+        view_count = max(0, int(record.get("view_count") or 0))
+        search_count = max(0, int(record.get("search_count") or 0))
+        feedback_score = float(record.get("feedback_score") or 0)
+        own = (
+            math.log1p(view_count) * MEMORY_VIEW_GROWTH
+            + math.log1p(search_count) * MEMORY_SEARCH_GROWTH
+            + feedback_score * MEMORY_FEEDBACK_GROWTH
+        )
+        own_boosts[int(record["id"])] = max(
+            -MEMORY_OWNSELF_BOOST_LIMIT, min(MEMORY_OWNSELF_BOOST_LIMIT, own)
+        )
+
+    tag_sums: dict[str, float] = defaultdict(float)
+    tag_counts: Counter[str] = Counter()
+    for record in records:
+        own = own_boosts[int(record["id"])]
+        for tag in set(record.get("tags") or []):
+            key = str(tag)
+            tag_sums[key] += own
+            tag_counts[key] += 1
+
+    result: dict[int, dict[str, float]] = {}
+    for record in records:
+        memory_id = int(record["id"])
+        own = own_boosts[memory_id]
+        peer_means: list[float] = []
+        for tag in set(record.get("tags") or []):
+            key = str(tag)
+            count = tag_counts[key]
+            if count > 1:
+                peer_means.append((tag_sums[key] - own) / (count - 1))
+        neighbor = sum(peer_means) / len(peer_means) if peer_means else 0.0
+        neighbor_boost = neighbor * MEMORY_NEIGHBOR_SHARE
+        boost = max(
+            -MEMORY_OWNSELF_BOOST_LIMIT,
+            min(MEMORY_TOTAL_BOOST_LIMIT, own + neighbor_boost),
+        )
+        manual = float(record.get("weight") or 0)
+        effective = max(1.0, min(10.0, manual + boost))
+        record["activity_boost"] = boost
+        record["effective_weight"] = effective
+        result[memory_id] = {
+            "manual_weight": manual,
+            "effective_weight": effective,
+            "boost": boost,
+            "self_boost": own,
+            "neighbor_boost": neighbor_boost,
+            "view_count": int(record.get("view_count") or 0),
+            "search_count": int(record.get("search_count") or 0),
+            "feedback_score": float(record.get("feedback_score") or 0),
+        }
+    return result
+
+
+def effective_activity_weights(db: sqlite3.Connection) -> dict[int, dict[str, float]]:
+    """Load approved memories and return their manual/effective weight info."""
+    rows = db.execute(
+        """
+        SELECT id, weight, view_count, search_count, feedback_score
+        FROM memories
+        WHERE deleted_at IS NULL AND status = 'approved'
+        """
+    ).fetchall()
+    tags_by_memory: dict[int, list[str]] = defaultdict(list)
+    for row in db.execute(
+        """
+        SELECT mt.memory_id, t.name
+        FROM memory_tags mt JOIN tags t ON t.id = mt.tag_id
+        WHERE mt.memory_id IN (
+            SELECT id FROM memories
+            WHERE deleted_at IS NULL AND status = 'approved'
+        )
+        ORDER BY mt.memory_id, t.name
+        """
+    ):
+        tags_by_memory[int(row["memory_id"])].append(str(row["name"]))
+    records = [
+        {
+            "id": int(row["id"]),
+            "weight": int(row["weight"] or 0),
+            "view_count": int(row["view_count"] or 0),
+            "search_count": int(row["search_count"] or 0),
+            "feedback_score": int(row["feedback_score"] or 0),
+            "tags": tags_by_memory.get(int(row["id"]), []),
+        }
+        for row in rows
+    ]
+    return apply_activity_weights(records)
 
 # The reader-facing identities are part of the visual language; the memories
 # themselves are always loaded from the real library.
@@ -745,9 +846,23 @@ def build_prototype_payload(db: sqlite3.Connection, today: date | None = None) -
                 "display_date": display_date,
                 "title": short_title,
                 "weight": int(row["weight"] or 5),
+                "view_count": int(row["view_count"] or 0),
+                "search_count": int(row["search_count"] or 0),
+                "feedback_score": int(row["feedback_score"] or 0),
                 "tags": memory["tags"],
             }
         )
+    activity_weights = apply_activity_weights(records)
+    for record in records:
+        info = activity_weights.get(int(record["id"]), {})
+        memory = memories.get(record["key"])
+        if memory:
+            memory["effectiveWeight"] = info.get("effective_weight", record["weight"])
+            memory["weightBoost"] = info.get("boost", 0.0)
+            memory["viewCount"] = info.get("view_count", 0)
+            memory["searchCount"] = info.get("search_count", 0)
+            memory["feedbackScore"] = info.get("feedback_score", 0.0)
+        record["weight"] = info.get("effective_weight", record["weight"])
     tag_graph = _build_tag_graph(records)
     _apply_tag_link_scores(records, tag_graph)
     snapshot = _load_surfacing_snapshot(db, today.isoformat())

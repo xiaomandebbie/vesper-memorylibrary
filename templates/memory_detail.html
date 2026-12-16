@@ -11,10 +11,21 @@
       <p class="detail-meta">
         {{ memory.event_date | cn_date }}
         <span>·</span>
-        重要度 {{ memory.weight }}/10
+        手动权重 {{ memory.weight }}/10
+        <span>·</span>
+        自动修正 {{ "%+.1f"|format(memory.weight_boost or 0) }}
+        <span>·</span>
+        当前 {{ "%.1f"|format(memory.effective_weight or memory.weight) }}/10
         {% for tag in memory.tags %}
         <a class="tag" href="{{ url_for('main.library', tag=tag) }}">#{{ tag }}</a>
         {% endfor %}
+      </p>
+      <p class="detail-stats">
+        查看 {{ memory.view_count or 0 }} 次
+        <span>·</span>
+        搜索命中 {{ memory.search_count or 0 }} 次
+        <span>·</span>
+        对话反馈 {{ memory.feedback_score|int }}
       </p>
     </div>
     <a class="btn btn-ghost" href="{{ url_for('main.memory_edit', memory_id=memory.id) }}">编辑</a>

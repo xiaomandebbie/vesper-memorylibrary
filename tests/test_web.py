@@ -17,7 +17,11 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE_DIR))
 
 from app import create_app, get_db, now_iso  # noqa: E402
-from prototype_data import _apply_tag_link_scores, _build_tag_graph  # noqa: E402
+from prototype_data import (  # noqa: E402
+    _apply_tag_link_scores,
+    _build_tag_graph,
+    apply_activity_weights,
+)
 
 
 LOCAL_TZ = timezone(timedelta(hours=8))
@@ -227,6 +231,70 @@ class AppSmokeTests(unittest.TestCase):
         _apply_tag_link_scores(records, graph)
         self.assertGreater(records[0]["pick_weight"], records[3]["pick_weight"])
         self.assertEqual(records[0]["connection"], 1.0)
+
+    def test_activity_weights_grow_and_propagate_to_related_memories(self) -> None:
+        records = [
+            {"id": 1, "weight": 5, "view_count": 10, "search_count": 0,
+             "feedback_score": 0, "tags": ["共享"]},
+            {"id": 2, "weight": 5, "view_count": 0, "search_count": 0,
+             "feedback_score": 0, "tags": ["共享"]},
+            {"id": 3, "weight": 4, "view_count": 0, "search_count": 0,
+             "feedback_score": 0, "tags": ["孤立"]},
+        ]
+        weights = apply_activity_weights(records)
+        self.assertEqual(weights[1]["manual_weight"], 5.0)
+        self.assertGreater(weights[1]["effective_weight"], 5.0)
+        self.assertGreater(weights[2]["effective_weight"], 5.0)
+        self.assertEqual(weights[3]["effective_weight"], 4.0)
+
+    def test_view_search_and_chat_feedback_update_counters(self) -> None:
+        with self.app.app_context():
+            db = get_db()
+            cursor = db.execute(
+                """
+                INSERT INTO memories
+                    (title, story, event_date, weight, status, source, source_ref,
+                     created_by, updated_by, created_at, updated_at)
+                VALUES (?, ?, ?, 5, 'approved', 'chat', ?, 1, 1, ?, ?)
+                """,
+                (
+                    "反馈测试",
+                    "这条记忆关联了第一条聊天消息。",
+                    "2026-02-01",
+                    json.dumps({"source_message_ids": [1]}, ensure_ascii=False),
+                    now_iso(),
+                    now_iso(),
+                ),
+            )
+            memory_id = cursor.lastrowid
+            db.execute("INSERT OR IGNORE INTO tags(name) VALUES ('反馈')")
+            tag_id = db.execute("SELECT id FROM tags WHERE name = '反馈'").fetchone()["id"]
+            db.execute(
+                "INSERT INTO memory_tags(memory_id, tag_id) VALUES (?, ?)",
+                (memory_id, tag_id),
+            )
+            db.commit()
+        self.login()
+        detail = self.client.get(f"/memories/{memory_id}")
+        self.assertEqual(detail.status_code, 200)
+        self.client.get("/library?q=反馈测试")
+        feedback = self.client.post(
+            "/api/chat-feedback",
+            data={"chunk_id": "1", "vote": "relevant", "query": "书店"},
+        )
+        self.assertEqual(feedback.status_code, 200)
+        self.assertEqual(feedback.get_json()["linked"], 1)
+        with self.app.app_context():
+            row = get_db().execute(
+                "SELECT view_count, search_count, feedback_score FROM memories WHERE id = ?",
+                (memory_id,),
+            ).fetchone()
+        self.assertGreaterEqual(row["view_count"], 1)
+        self.assertGreaterEqual(row["search_count"], 1)
+        self.assertEqual(row["feedback_score"], 1)
+        page = self.client.get("/chats?q=书店")
+        self.assertIn("这段相关吗？", page.get_data(as_text=True))
+        self.assertIn("data-chat-feedback", page.get_data(as_text=True))
 
     def test_login_page_uses_prototype_design_and_reports_errors(self) -> None:
         self.client.post("/logout")
