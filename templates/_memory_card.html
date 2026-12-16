@@ -1,0 +1,29 @@
+{% macro card(memory, show_weight=false, note='') %}
+<article class="memory-card">
+  <a class="card-media{% if not memory.cover %} card-media-empty{% endif %}" href="{{ url_for('main.memory_detail', memory_id=memory.id) }}" aria-label="{{ memory.title }}">
+    {% if memory.cover %}
+    <img src="{{ url_for('main.image_file', image_id=memory.cover.id) }}" alt="{{ memory.cover.caption or memory.title }}" loading="lazy">
+    {% else %}
+    <span>✦</span>
+    {% endif %}
+  </a>
+  <div class="card-body">
+    {% if note or show_weight %}
+    <div class="card-kicker">
+      {% if note %}<span class="pill">{{ note }}</span>{% endif %}
+      {% if show_weight %}<span class="weight-note">重要度 {{ memory.weight }}/10</span>{% endif %}
+    </div>
+    {% endif %}
+    <h3><a href="{{ url_for('main.memory_detail', memory_id=memory.id) }}">{{ memory.title }}</a></h3>
+    <p class="card-text">{{ memory.story | truncate(140, true, '…') }}</p>
+    <div class="card-foot">
+      <span class="card-date">{{ memory.event_date | cn_date }}</span>
+      <div class="tags">
+        {% for tag in memory.tags_short %}
+        <a class="tag" href="{{ url_for('main.library', tag=tag) }}">#{{ tag }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</article>
+{% endmacro %}

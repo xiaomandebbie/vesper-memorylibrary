@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17130f">
+  <meta name="description" content="记忆图书馆 · 双人私人阅读室。">
+  <title>记忆图书馆 · The Memory Library</title>
+  <link rel="stylesheet" href="css/base.css?v=20261215l">
+  <link rel="stylesheet" href="css/home.css?v=20261216m">
+  <link rel="stylesheet" href="css/views.css?v=20261216f">
+</head>
+<body class="home-page">
+  <header class="home-topbar">
+    <a class="brand brand--compact" href="home.html" aria-label="记忆图书馆书架">
+      <span class="brand__cn">记忆图书馆</span>
+      <span class="brand__en">The Memory Library</span>
+    </a>
+    <div class="home-topbar__right">
+      <p class="home-topbar__date" id="todayLabel" aria-label="今天的日期"></p>
+      <button class="menu-toggle" id="menuButton" type="button" aria-label="打开目录" aria-expanded="false" aria-controls="menuLayer">
+        <span class="menu-toggle__lines" aria-hidden="true"><span></span><span></span></span>
+        <span class="menu-toggle__label">目录</span>
+      </button>
+    </div>
+  </header>
+
+  <iframe
+    class="home-shelf-frame"
+    id="shelfFrame"
+    src="shelf.html?v=20261216o"
+    title="记忆图书馆 · 3D 皮革书架"
+    loading="eager"
+  ></iframe>
+
+  <div class="menu-layer" id="menuLayer" hidden></div>
+  <div class="view-layer" id="viewLayer" hidden></div>
+
+  <noscript>
+    <p class="noscript-note">这个原型需要启用 JavaScript 才能展示书架和翻页动效。</p>
+  </noscript>
+
+  <script src="js/memory-library-data.js?v=20261215l"></script>
+  <script src="js/home.js?v=20261216m"></script>
+</body>
+</html>

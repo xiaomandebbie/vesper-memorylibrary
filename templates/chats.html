@@ -1,0 +1,1247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>聊天原文 · 记忆图书馆</title>
+  <link rel="stylesheet" href="{{ url_for('main.prototype_asset', filename='css/base.css') }}?v=20261215i">
+  <style>
+    @font-face {
+      font-family: "Huiwen Mincho Chat";
+      src: url("{{ url_for('main.prototype_asset', filename='assets/fonts/Huiwen-mincho.chat.woff2') }}") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /*
+      The transcript is laid out like a postcard: the conversation is the
+      message on the left, and the search/result information is the address
+      panel on the right.  The geometry, paper treatment and round-arrow
+      button follow 参考code/对话原文.txt.
+    */
+    body.chat-page {
+      min-height: 100svh;
+      margin: 0;
+      padding: clamp(18px, 4vh, 40px) clamp(16px, 3vw, 40px);
+      display: flex;
+      flex-direction: column;
+      background:
+        linear-gradient(180deg, rgba(16, 12, 8, .22), rgba(16, 12, 8, .42)),
+        url("{{ url_for('main.prototype_asset', filename='assets/chat-shelf-bg.jpg') }}") center / cover no-repeat,
+        #17120d;
+      color: #12110e;
+      font-family: var(--font-ui);
+    }
+
+    body.chat-page a {
+      color: inherit;
+    }
+
+    .chat-topbar {
+      width: min(100%, 1200px);
+      margin: 0 auto;
+      padding: 22px 0 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 22px;
+      color: #241b11;
+    }
+
+    .chat-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .chat-brand__mark {
+      color: #a6783f;
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .chat-brand__cn {
+      font-family: var(--font-serif);
+      font-size: 21px;
+      letter-spacing: .12em;
+      line-height: 1;
+    }
+
+    .chat-brand__en {
+      color: rgba(36, 27, 17, .52);
+      font-size: 9px;
+      letter-spacing: .26em;
+      text-transform: uppercase;
+    }
+
+    .chat-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px 16px;
+      color: rgba(36, 27, 17, .62);
+      font-size: 11px;
+      letter-spacing: .07em;
+    }
+
+    .chat-nav a {
+      color: inherit;
+      border-bottom: 1px solid transparent;
+      padding: 1px 0 3px;
+      text-decoration: none;
+    }
+
+    .chat-nav a:hover,
+    .chat-nav a.is-current {
+      color: #1f1710;
+      border-color: rgba(31, 23, 16, .5);
+    }
+
+    .chat-nav .inline-form {
+      display: inline;
+      margin: 0;
+    }
+
+    .chat-nav .link-button {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: rgba(36, 27, 17, .42);
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .chat-back {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      padding: 6px 14px;
+      border: 1px solid rgba(36, 27, 17, .28);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .18);
+      color: #241b11;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color .2s ease, border-color .2s ease;
+    }
+
+    .chat-back:hover {
+      border-color: rgba(36, 27, 17, .5);
+      background: rgba(255, 255, 255, .42);
+    }
+
+    .chat-close {
+      position: fixed;
+      z-index: 40;
+      top: clamp(12px, 2vw, 20px);
+      right: clamp(12px, 2vw, 20px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgba(61, 49, 35, .18);
+      border-radius: 50%;
+      background: #eadfc7;
+      color: #30291f;
+      box-shadow: 0 8px 26px rgba(20, 15, 9, .22);
+      cursor: pointer;
+      font-family: var(--font-serif);
+      font-size: 25px;
+      line-height: 1;
+      transition: background-color .2s ease, border-color .2s ease;
+    }
+    .chat-close:hover { background: #f3e8d2; border-color: rgba(61, 49, 35, .38); }
+
+    .chat-main {
+      width: min(100%, 1200px);
+      margin: 0 auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .chat-card {
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      height: clamp(620px, calc(100svh - 150px), 720px);
+      overflow: hidden;
+      border-radius: 8px;
+      color: #1d1710;
+      background:
+        linear-gradient(135deg, #fffefb 0%, #fcf9f1 55%, #f5f0e4 100%);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, .75),
+        inset 0 0 40px rgba(120, 92, 52, .12),
+        0 1px 2px rgba(10, 9, 7, .28),
+        0 2px 30px rgba(10, 9, 7, .4);
+    }
+
+    .chat-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .25;
+      mix-blend-mode: multiply;
+      background:
+        radial-gradient(circle at 13% 18%, rgba(151, 105, 55, .14) 0 1px, transparent 2px),
+        radial-gradient(circle at 86% 74%, rgba(128, 88, 46, .12) 0 1px, transparent 2px),
+        radial-gradient(circle at 62% 22%, rgba(158, 112, 60, .10) 0 1px, transparent 2px);
+      background-size: 91px 83px, 127px 113px, 73px 97px;
+    }
+
+    .chat-card__head {
+      position: absolute;
+      z-index: 2;
+      top: 27px;
+      left: 0;
+      right: 0;
+      margin: 0;
+      color: rgba(20, 18, 14, .52);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: .56em;
+      text-align: center;
+      text-indent: .56em;
+      text-transform: uppercase;
+    }
+
+    .chat-card__inner {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1.06fr 1fr;
+      padding: 76px 58px 48px;
+    }
+
+    .chat-card__inner::before {
+      content: "";
+      position: absolute;
+      left: 51.4%;
+      top: 15%;
+      bottom: 9%;
+      width: 1px;
+      background: rgba(20, 18, 14, .32);
+      transform-origin: 50% 0;
+    }
+
+    .chat-sheet {
+      min-width: 0;
+      min-height: 0;
+      padding-right: 46px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-sheet__head {
+      flex: none;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .chat-sheet__heading {
+      min-width: 0;
+    }
+
+    .chat-sheet__eyebrow {
+      margin: 0 0 7px;
+      color: rgba(20, 18, 14, .52);
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: .32em;
+      text-transform: uppercase;
+    }
+
+    .chat-sheet__title {
+      margin: 0;
+      color: #1d1710;
+      font-family: var(--font-serif);
+      font-size: clamp(34px, 3.6vw, 50px);
+      font-weight: 400;
+      letter-spacing: .06em;
+      line-height: 1.08;
+    }
+
+    .chat-pager {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding-top: 3px;
+    }
+
+    .chat-pager__button {
+      width: 27px;
+      height: 27px;
+      border: 1px solid rgba(18, 50, 66, .28);
+      border-radius: 50%;
+      padding: 0;
+      background: rgba(255, 255, 255, .32);
+      color: #17253d;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1;
+      transition: background-color .2s ease, border-color .2s ease, transform .2s ease;
+    }
+
+    .chat-pager__button:hover:not(:disabled) {
+      border-color: rgba(18, 50, 66, .64);
+      background: rgba(255, 255, 255, .68);
+      transform: translateY(-1px);
+    }
+
+    .chat-pager__button:disabled {
+      opacity: .24;
+      cursor: default;
+    }
+
+    .chat-pager__label {
+      color: rgba(20, 18, 14, .48);
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .07em;
+      white-space: nowrap;
+    }
+
+    .chat-pages {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .chat-result-page {
+      min-height: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-result-page[hidden] {
+      display: none;
+    }
+
+    .chat-result-meta {
+      flex: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px 12px;
+      margin-bottom: 10px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid rgba(20, 18, 14, .14);
+      color: rgba(20, 18, 14, .54);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      letter-spacing: .04em;
+    }
+
+    .chat-result-meta strong {
+      color: rgba(20, 18, 14, .74);
+      font-weight: 500;
+    }
+
+    .chat-badge {
+      border: 1px solid rgba(20, 18, 14, .22);
+      border-radius: 999px;
+      padding: 3px 8px;
+      color: rgba(20, 18, 14, .55);
+      font-size: 9px;
+      letter-spacing: .04em;
+    }
+
+    .chat-badge--semantic {
+      border-color: rgba(79, 111, 83, .42);
+      color: rgba(61, 91, 65, .84);
+    }
+
+    .chat-locate {
+      margin-left: auto;
+      border-bottom: 1px solid rgba(23, 37, 61, .28);
+      color: rgba(23, 37, 61, .76);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      letter-spacing: .04em;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .chat-locate:hover {
+      border-bottom-color: #b4532d;
+      color: #b4532d;
+    }
+
+    .chat-transcript {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 10px;
+      scrollbar-color: rgba(120, 92, 52, .35) transparent;
+      scrollbar-width: thin;
+    }
+
+    .chat-line {
+      display: grid;
+      grid-template-columns: 78px 54px minmax(0, 1fr);
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid rgba(20, 18, 14, .09);
+      font-size: 15px;
+      line-height: 1.7;
+    }
+
+    .chat-line:last-child {
+      border-bottom: 0;
+    }
+
+    .chat-line time {
+      color: rgba(20, 18, 14, .38);
+      font-family: var(--font-ui);
+      font-size: 9.5px;
+      letter-spacing: .01em;
+      white-space: nowrap;
+    }
+
+    .chat-sender {
+      color: rgba(20, 18, 14, .72);
+      font-family: var(--font-script);
+      font-size: 16px;
+      letter-spacing: .03em;
+      line-height: 1.35;
+    }
+
+    .chat-line--owner .chat-sender {
+      color: #a45b39;
+    }
+
+    .chat-line--partner .chat-sender {
+      color: #63704d;
+    }
+
+    .chat-text {
+      min-width: 0;
+      color: #2f271b;
+      font-family: "Huiwen Mincho Chat", var(--font-serif);
+      font-size: 15.5px;
+      line-height: 1.72;
+      overflow-wrap: anywhere;
+    }
+
+    .chat-line--media .chat-text {
+      color: rgba(20, 18, 14, .42);
+      font-style: italic;
+    }
+
+    .chat-text mark {
+      border-radius: 2px;
+      padding: 0 2px;
+      background: rgba(217, 119, 79, .2);
+      color: #17130e;
+    }
+
+    .chat-info {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      padding-left: 48px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-info__head {
+      padding-right: 112px;
+    }
+
+    .chat-info__eyebrow {
+      margin: 0 0 7px;
+      color: rgba(20, 18, 14, .52);
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: .32em;
+      text-transform: uppercase;
+    }
+
+    .chat-info__title {
+      margin: 0;
+      color: #1d1710;
+      font-family: var(--font-serif);
+      font-size: clamp(30px, 3vw, 40px);
+      font-weight: 400;
+      letter-spacing: .08em;
+      line-height: 1.08;
+    }
+
+    .chat-info__sub {
+      margin: 9px 0 0;
+      color: rgba(20, 18, 14, .52);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      line-height: 1.6;
+      letter-spacing: .04em;
+    }
+
+    .chat-info__seal {
+      position: absolute;
+      top: 24px;
+      right: 12px;
+      width: 88px;
+      height: 88px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: 2px solid rgba(180, 83, 45, .43);
+      border-radius: 50%;
+      color: rgba(180, 83, 45, .62);
+      font-family: var(--font-ui);
+      font-size: 8px;
+      font-weight: 500;
+      letter-spacing: .15em;
+      line-height: 1.15;
+      text-align: center;
+      text-transform: uppercase;
+      transform: rotate(8deg);
+      pointer-events: none;
+    }
+
+    .chat-info__seal::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border: 1px solid rgba(180, 83, 45, .28);
+      border-radius: 50%;
+    }
+
+    .chat-info__seal strong {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 400;
+      letter-spacing: .14em;
+    }
+
+    .chat-info__count {
+      margin-top: clamp(38px, 9vh, 82px);
+      padding-top: 16px;
+      border-top: 1px solid rgba(20, 18, 14, .17);
+    }
+
+    .chat-info__label {
+      display: block;
+      color: rgba(20, 18, 14, .56);
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+
+    .chat-info__number {
+      margin: 7px 0 0;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      color: #12110e;
+      font-family: var(--font-serif);
+      font-size: clamp(52px, 5.4vw, 72px);
+      font-weight: 400;
+      letter-spacing: -.02em;
+      line-height: .95;
+    }
+
+    .chat-info__number span {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: .08em;
+      color: rgba(20, 18, 14, .5);
+    }
+
+    .chat-form {
+      margin-top: auto;
+      display: grid;
+      gap: 22px;
+    }
+
+    .chat-field {
+      display: grid;
+      gap: 8px;
+      border-bottom: 1px solid rgba(20, 18, 14, .5);
+      padding-bottom: 9px;
+    }
+
+    .chat-field span {
+      color: rgba(20, 18, 14, .58);
+      font-family: var(--font-ui);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+    }
+
+    .chat-field input {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      min-height: 36px;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      background: none;
+      color: #17253d;
+      font-family: var(--font-script);
+      font-size: clamp(22px, 2.5vw, 30px);
+      line-height: 1.1;
+    }
+
+    .chat-field input::placeholder {
+      color: rgba(23, 37, 61, .32);
+      opacity: 1;
+    }
+
+    .chat-field input::-webkit-search-cancel-button {
+      display: none;
+    }
+
+    .chat-field input:focus-visible {
+      outline: none;
+    }
+
+    .chat-field:focus-within {
+      border-bottom-color: #b4532d;
+      box-shadow: 0 1px 0 #b4532d;
+    }
+
+    .chat-button {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      appearance: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-self: start;
+      gap: 18px;
+      border: 2px solid #1f5068;
+      border-radius: 99px;
+      padding: 6px 6px 6px 26px;
+      background: linear-gradient(180deg, #116f8b, #09435f);
+      color: #f8f4ea;
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: .18em;
+      line-height: 1;
+      text-shadow: 0 1px 2px rgba(3, 28, 44, .6);
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, .35),
+        0 14px 24px -14px rgba(12, 32, 56, .75);
+      transition: box-shadow .5s var(--ease), transform .3s var(--ease);
+    }
+
+    .chat-button::after {
+      content: "";
+      flex: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background:
+        var(--paper-bright)
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8h11.5M9 3.5 13.5 8 9 12.5' fill='none' stroke='%2317253d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+        center / 15px 15px no-repeat;
+      transition: transform .5s var(--ease), background-color .5s var(--ease);
+    }
+
+    .chat-button:hover,
+    .chat-button:focus-visible {
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, .4),
+        0 18px 28px -14px rgba(12, 32, 56, .85);
+    }
+
+    .chat-button:hover::after,
+    .chat-button:focus-visible::after {
+      transform: translateX(3px);
+      background-color: #fff;
+    }
+
+    .chat-button:active {
+      transform: scale(.985);
+    }
+
+    .chat-button:focus-visible {
+      outline: 2px solid #d9774f;
+      outline-offset: 3px;
+    }
+
+    .chat-info__foot {
+      min-height: 2.6em;
+      margin-top: 14px;
+    }
+
+    .chat-info__back {
+      display: inline-block;
+      margin-bottom: 8px;
+      color: #17253d;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      letter-spacing: .05em;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(23, 37, 61, .28);
+    }
+
+    .chat-info__back:hover {
+      color: #b4532d;
+      border-color: #b4532d;
+    }
+
+    .chat-info__note,
+    .chat-info__index {
+      margin: 0;
+      color: rgba(20, 18, 14, .48);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      letter-spacing: .04em;
+      line-height: 1.7;
+    }
+
+    .chat-info__index {
+      color: rgba(20, 18, 14, .34);
+    }
+
+    .chat-empty-state {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      place-content: center;
+      gap: 12px;
+      padding: 10px 30px;
+      text-align: center;
+    }
+
+    .chat-empty-state__hand {
+      margin: 0;
+      color: #b4532d;
+      font-family: var(--font-en-alt);
+      font-size: clamp(32px, 3vw, 46px);
+      line-height: 1;
+    }
+
+    .chat-empty-state p {
+      margin: 0;
+      color: rgba(20, 18, 14, .66);
+      font-family: var(--font-serif);
+      font-size: 17px;
+      line-height: 1.75;
+    }
+
+    .chat-empty-state .chat-empty-state__sub {
+      color: rgba(20, 18, 14, .4);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      line-height: 1.6;
+    }
+
+    .chat-missing {
+      margin: 0;
+      border: 1px dashed rgba(20, 18, 14, .28);
+      border-radius: 8px;
+      padding: 26px 20px;
+      color: rgba(20, 18, 14, .62);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      line-height: 1.9;
+    }
+
+    .chat-missing code {
+      color: #8b4b2f;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .chat-focus {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-focus__meta {
+      flex: none;
+      margin: 0 0 8px;
+      color: rgba(20, 18, 14, .5);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      letter-spacing: .05em;
+    }
+
+    .chat-expand {
+      flex: none;
+      width: 100%;
+      border: 0;
+      border-top: 1px solid rgba(20, 18, 14, .12);
+      padding: 7px 0;
+      background: transparent;
+      color: rgba(20, 18, 14, .57);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 10px;
+      letter-spacing: .08em;
+      text-align: center;
+    }
+
+    .chat-expand:hover:not(:disabled) {
+      color: #b4532d;
+    }
+
+    .chat-expand:disabled {
+      opacity: .36;
+      cursor: default;
+    }
+
+    .chat-transcript--focus {
+      flex: 1;
+      min-height: 0;
+      margin: 3px 0;
+    }
+
+    .chat-line.is-focus {
+      margin: 0 -10px;
+      padding-left: 10px;
+      padding-right: 10px;
+      border-left: 2px solid #b4532d;
+      background: rgba(180, 83, 45, .08);
+      scroll-margin-top: 90px;
+    }
+
+    .chat-line[hidden] {
+      display: none;
+    }
+
+    .chat-footer {
+      width: 100%;
+      margin: 14px auto 0;
+      color: rgba(36, 27, 17, .42);
+      font-family: var(--font-ui);
+      font-size: 9px;
+      letter-spacing: .06em;
+      text-align: center;
+    }
+
+    .chat-page--embed .chat-footer {
+      display: none;
+    }
+
+    @media (max-width: 820px) {
+      body.chat-page {
+        padding: 18px 14px 22px;
+        background:
+          linear-gradient(180deg, rgba(16, 12, 8, .22), rgba(16, 12, 8, .42)),
+          url("{{ url_for('main.prototype_asset', filename='assets/chat-shelf-bg-mobile.jpg') }}") center / cover no-repeat,
+          #17120d;
+      }
+
+      .chat-close {
+        top: 12px;
+        right: 12px;
+      }
+
+      .chat-topbar {
+        padding: 16px 0 13px;
+      }
+
+      .chat-nav {
+        justify-content: flex-start;
+        gap: 8px 13px;
+      }
+
+      .chat-card {
+        height: auto;
+        min-height: 760px;
+      }
+
+      .chat-card__head {
+        top: 19px;
+        font-size: 9px;
+        letter-spacing: .42em;
+      }
+
+      .chat-card__inner {
+        position: static;
+        display: flex;
+        flex-direction: column;
+        padding: 58px 22px 24px;
+      }
+
+      .chat-card__inner::before {
+        display: none;
+      }
+
+      .chat-sheet {
+        padding-right: 0;
+      }
+
+      .chat-sheet__head {
+        margin-bottom: 14px;
+      }
+
+      .chat-sheet__title {
+        font-size: 36px;
+      }
+
+      .chat-pages {
+        flex: none;
+      }
+
+      .chat-result-page {
+        height: auto;
+      }
+
+      .chat-transcript {
+        flex: none;
+        height: auto;
+        max-height: 46vh;
+      }
+
+      .chat-focus {
+        flex: none;
+      }
+
+      .chat-transcript--focus {
+        flex: none;
+        height: auto;
+        max-height: 46vh;
+      }
+
+      .chat-info {
+        margin-top: 22px;
+        padding-top: 20px;
+        padding-left: 0;
+        border-top: 1px solid rgba(20, 18, 14, .16);
+      }
+
+      .chat-info__head {
+        padding-right: 0;
+      }
+
+      .chat-info__seal {
+        display: none;
+      }
+
+      .chat-info__count {
+        margin-top: 24px;
+      }
+
+      .chat-form {
+        margin-top: 26px;
+      }
+
+      .chat-line {
+        grid-template-columns: 1fr;
+        gap: 2px;
+        padding: 10px 0;
+      }
+
+      .chat-line time {
+        order: 1;
+      }
+
+      .chat-sender {
+        order: 2;
+      }
+
+      .chat-text {
+        order: 3;
+        grid-column: 1 / -1;
+      }
+
+      .chat-empty-state {
+        min-height: 300px;
+        padding: 10px 0;
+      }
+    }
+  </style>
+</head>
+<body class="chat-page{% if embedded %} chat-page--embed{% endif %}">
+  {% set embed_arg = 1 if embedded else None %}
+  {% if embedded %}
+  <button class="chat-close" id="chatBack" type="button" aria-label="关闭聊天原文" title="关闭">×</button>
+  {% endif %}
+
+  <main class="chat-main">
+    <article class="chat-card">
+      <p class="chat-card__head">Private Transcript</p>
+      <div class="chat-card__inner">
+        <section class="chat-sheet" aria-label="对话原文">
+          <div class="chat-sheet__head">
+            <div class="chat-sheet__heading">
+              <p class="chat-sheet__eyebrow">
+                {% if focus %}Located{% else %}Conversation{% endif %}
+              </p>
+              <h1 class="chat-sheet__title">
+                {% if focus %}定位到原句{% else %}对话原文{% endif %}
+              </h1>
+            </div>
+            {% if results and not focus %}
+            <div class="chat-pager" role="group" aria-label="切换检索到的对话片段">
+              <button class="chat-pager__button" id="chatPrev" type="button" aria-label="上一个对话片段" disabled>↑</button>
+              <span class="chat-pager__label" id="chatPageLabel" aria-live="polite">01 / {{ results|length }}</span>
+              <button class="chat-pager__button" id="chatNext" type="button" aria-label="下一个对话片段"{% if results|length <= 1 %} disabled{% endif %}>↓</button>
+            </div>
+            {% endif %}
+          </div>
+
+          {% if not info %}
+          <div class="chat-missing">
+            还没有聊天索引文件。请先在服务器上配置 <code>SILICONFLOW_API_KEY</code>，再分别运行
+            <code>python scripts/import_chat.py</code> 和
+            <code>python scripts/embed_chat.py</code>。
+          </div>
+          {% elif focus %}
+          <section class="chat-focus" id="chatFocus" data-focus-start="{{ focus.visible_start }}" data-focus-end="{{ focus.visible_end }}">
+            <p class="chat-focus__meta">
+              第 {{ focus.focus_index + 1 }} / {{ focus.messages|length }} 条
+              <span>·</span>
+              {{ focus.focus.created_iso[:16]|replace("T", " ") }}
+            </p>
+            <button class="chat-expand" id="chatExpandUp" type="button">↑ 向上展开 10 句</button>
+            <div class="chat-transcript chat-transcript--focus" id="chatFocusLines">
+              {% for message in focus.messages %}
+              <div
+                class="chat-line chat-line--{{ message.role }}{% if message.message_type != 1 %} chat-line--media{% endif %}{% if message.id == focus.focus.id %} is-focus{% endif %}"
+                data-focus-line="{{ loop.index0 }}"
+                {% if loop.index0 < focus.visible_start or loop.index0 > focus.visible_end %}hidden{% endif %}
+              >
+                <time>{{ message.created_iso[:16]|replace("T", " ") }}</time>
+                <span class="chat-sender">{{ message.sender_label }}</span>
+                <span class="chat-text">{{ message.content|chat_highlight(q) }}</span>
+              </div>
+              {% endfor %}
+            </div>
+            <button class="chat-expand" id="chatExpandDown" type="button">↓ 向下展开 10 句</button>
+          </section>
+          {% elif q %}
+            {% if results %}
+            <div class="chat-pages" id="chatPages">
+              {% for result in results %}
+              <section class="chat-result-page" data-chat-result="{{ loop.index0 }}"{% if not loop.first %} hidden{% endif %}>
+                <div class="chat-result-meta">
+                  <strong>{{ result.start_iso }} — {{ result.end_iso }}</strong>
+                  <span>{{ result.message_count }} 条消息</span>
+                  <span>{{ result.searchable_message_count }} 条可检索</span>
+                  {% if result.semantic_score is not none %}
+                  <span class="chat-badge chat-badge--semantic">语义 {{ "%.2f"|format(result.semantic_score) }}</span>
+                  {% endif %}
+                  {% if result.keyword_score %}
+                  <span class="chat-badge">关键词</span>
+                  {% endif %}
+                  {% if result.focus_message_id %}
+                  <a class="chat-locate" href="{{ url_for('main.chats', q=q, focus=result.focus_message_id, embed=embed_arg) }}">定位原句</a>
+                  {% endif %}
+                </div>
+                <div class="chat-transcript" role="log" aria-label="对话片段 {{ loop.index }}">
+                  {% for message in result.messages %}
+                  <div class="chat-line chat-line--{{ message.role }}{% if message.message_type != 1 %} chat-line--media{% endif %}">
+                    <time>{{ message.created_iso[:16]|replace("T", " ") }}</time>
+                    <span class="chat-sender">{{ message.sender_label }}</span>
+                    <span class="chat-text">{{ message.content|chat_highlight(q) }}</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </section>
+              {% endfor %}
+            </div>
+            {% else %}
+            <div class="chat-empty-state">
+              <p class="chat-empty-state__hand">No match</p>
+              <p>没有翻到和“{{ q }}”有关的话。</p>
+              <p class="chat-empty-state__sub">换一个更自然的说法，或者少写一点关键词。</p>
+            </div>
+            {% endif %}
+          {% else %}
+          <div class="chat-empty-state">
+            <p class="chat-empty-state__hand">Search the transcript</p>
+            <p>搜一句你们说过的话，或一个只属于你们的词。</p>
+            <p class="chat-empty-state__sub">对话原文只对登录后的两位读者可见。</p>
+          </div>
+          {% endif %}
+        </section>
+
+        <aside class="chat-info" aria-label="检索信息">
+          <div class="chat-info__head">
+            <p class="chat-info__eyebrow">Search</p>
+            <h2 class="chat-info__title">检索</h2>
+            <p class="chat-info__sub">
+              {% if info %}
+                与对方的全部对话
+              {% else %}
+                原始对话索引尚未导入
+              {% endif %}
+            </p>
+          </div>
+          <div class="chat-info__seal" aria-hidden="true">
+            <span>Memory</span>
+            <strong>对话原文</strong>
+            <span>Private</span>
+          </div>
+
+          <div class="chat-info__count">
+            <span class="chat-info__label">{% if focus %}定位片段{% else %}检索条数{% endif %}</span>
+            <p class="chat-info__number">
+              {% if focus %}1{% else %}{{ results|length }}{% endif %}
+              <span>{% if focus %}条上下文{% else %}个对话片段{% endif %}</span>
+            </p>
+          </div>
+
+          <form class="chat-form" method="get" action="{{ url_for('main.chats') }}" role="search">
+            {% if embedded %}
+            <input type="hidden" name="embed" value="1">
+            {% endif %}
+            <label class="chat-field">
+              <span>检索关键词</span>
+              <input
+                type="search"
+                name="q"
+                value="{{ q }}"
+                placeholder="示例关键词……"
+                autocomplete="off"
+                aria-label="检索关键词"
+              >
+            </label>
+            <button class="chat-button" type="submit">检索</button>
+          </form>
+
+          <div class="chat-info__foot">
+            {% if focus %}
+            <a class="chat-info__back" href="{{ url_for('main.chats', q=q, embed=embed_arg) if q else url_for('main.chats', embed=embed_arg) }}">
+              {{ "返回检索结果" if q else "返回聊天全览" }}
+            </a>
+            {% elif info %}
+            <p class="chat-info__note">
+              {% if semantic_used %}语义 + 原文排序{% elif info.semantic_available %}关键词匹配（语义请求暂不可用）{% else %}关键词匹配{% endif %}
+            </p>
+            {% endif %}
+            {% if info %}
+            <p class="chat-info__index">
+              {{ info.message_count|thousands }} 条消息 · {{ info.chunk_count|thousands }} 个对话片段
+            </p>
+            {% endif %}
+          </div>
+        </aside>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    (function () {
+      const chatBack = document.getElementById("chatBack");
+      if (chatBack) {
+        chatBack.addEventListener("click", function () {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "chats-float:close" }, "*");
+            return;
+          }
+          window.history.back();
+        });
+      }
+
+      const pages = Array.from(document.querySelectorAll("[data-chat-result]"));
+      const prev = document.getElementById("chatPrev");
+      const next = document.getElementById("chatNext");
+      const pageLabel = document.getElementById("chatPageLabel");
+      if (pages.length) {
+        let index = 0;
+
+        function drawPage() {
+          pages.forEach(function (page, pageIndex) {
+            page.hidden = pageIndex !== index;
+          });
+          if (pageLabel) {
+            pageLabel.textContent =
+              String(index + 1).padStart(2, "0") +
+              " / " +
+              String(pages.length).padStart(2, "0");
+          }
+          if (prev) prev.disabled = index === 0;
+          if (next) next.disabled = index === pages.length - 1;
+        }
+
+        if (prev) {
+          prev.addEventListener("click", function () {
+            if (index <= 0) return;
+            index -= 1;
+            drawPage();
+          });
+        }
+        if (next) {
+          next.addEventListener("click", function () {
+            if (index >= pages.length - 1) return;
+            index += 1;
+            drawPage();
+          });
+        }
+        drawPage();
+      }
+
+      const root = document.getElementById("chatFocus");
+      if (!root) return;
+      const lines = Array.from(root.querySelectorAll("[data-focus-line]"));
+      const up = document.getElementById("chatExpandUp");
+      const down = document.getElementById("chatExpandDown");
+      if (!lines.length || !up || !down) return;
+      let start = Number(root.dataset.focusStart) || 0;
+      let end = Number(root.dataset.focusEnd);
+      if (!Number.isFinite(end)) end = lines.length - 1;
+
+      function drawFocus() {
+        lines.forEach(function (line, index) {
+          line.hidden = index < start || index > end;
+        });
+        const before = start;
+        const after = lines.length - 1 - end;
+        up.disabled = before <= 0;
+        up.textContent = before > 0 ? "↑ 向上展开 " + Math.min(10, before) + " 句" : "↑ 已到开头";
+        down.disabled = after <= 0;
+        down.textContent = after > 0 ? "↓ 向下展开 " + Math.min(10, after) + " 句" : "↓ 已到结尾";
+      }
+
+      up.addEventListener("click", function () {
+        start = Math.max(0, start - 10);
+        drawFocus();
+      });
+      down.addEventListener("click", function () {
+        end = Math.min(lines.length - 1, end + 10);
+        drawFocus();
+      });
+      drawFocus();
+
+      const focusLine = root.querySelector(".chat-line.is-focus");
+      if (focusLine) {
+        window.requestAnimationFrame(function () {
+          focusLine.scrollIntoView({ block: "center" });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

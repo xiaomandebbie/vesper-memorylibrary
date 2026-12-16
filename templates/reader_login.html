@@ -1,0 +1,119 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17130f">
+  <meta name="robots" content="noindex, nofollow">
+  <title>欢迎回来 · 记忆图书馆</title>
+  <link rel="stylesheet" href="{{ url_for('main.prototype_asset', filename='css/base.css') }}?v=20261215i">
+  <link rel="stylesheet" href="{{ url_for('main.prototype_asset', filename='css/login.css') }}?v=20261215i">
+  <style>
+    .login-form__error {
+      margin: 0 0 12px;
+      color: #9b4634;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body class="login-page">
+  <div class="login-bg" aria-hidden="true">
+    <span class="login-bg__wash wash-1"></span>
+    <span class="login-bg__wash wash-2"></span>
+    <span class="login-bg__table"></span>
+  </div>
+
+  <header class="login-header">
+    <a class="brand" href="{{ url_for('main.home') }}" aria-label="记忆图书馆主页">
+      <span class="brand__cn">记忆图书馆</span>
+      <span class="brand__en">The Memory Library</span>
+    </a>
+    <p class="login-header__note">PRIVATE READING ROOM<br>ONLY TWO READERS</p>
+  </header>
+
+  <main class="login-stage">
+    <section class="login-heading" aria-labelledby="loginTitle">
+      <p class="eyebrow">READER'S ENTRY</p>
+      <h1 class="login-title" id="loginTitle" aria-label="欢迎回来">
+        <span class="ink-char" style="--i:0">欢</span><span class="ink-char" style="--i:1">迎</span><span class="ink-char" style="--i:2">回</span><span class="ink-char" style="--i:3">来</span>
+      </h1>
+      <p class="login-subtitle">Welcome back, <span class="script">reader</span>.</p>
+      <div class="login-title-rule" aria-hidden="true"></div>
+    </section>
+
+    <section class="login-book" id="loginBook" aria-label="读者名册">
+      <div class="book-shadow" aria-hidden="true"></div>
+      <div class="book-spread">
+        <div class="book-page book-page--left" data-page="I">
+          <div class="bookplate">
+            <p class="eyebrow">EX LIBRIS</p>
+            <div class="bookplate__mark" aria-hidden="true">忆</div>
+            <h2 class="bookplate__title">记忆图书馆</h2>
+            <p class="bookplate__en">The Memory Library</p>
+            <p class="bookplate__quote">把聊天里散落的日子，<br>装订成书。</p>
+            <p class="bookplate__since">VOL. I · SINCE 01 JANUARY 2026</p>
+          </div>
+        </div>
+
+        <div class="book-page book-page--right" data-page="II">
+          <div class="turn-page" id="turnPage" role="button" tabindex="0" aria-label="翻开读者名册，显示登录表单">
+            <div class="turn-page__front">
+              <p class="eyebrow">MEMBERSHIP REGISTER</p>
+              <div class="turn-page__ornament" aria-hidden="true"></div>
+              <h2 class="turn-page__title">读者名册</h2>
+              <p class="turn-page__en">The Reader's Register</p>
+              <p class="turn-page__hint">轻触此页<br>翻开</p>
+              <span class="turn-page__corner" aria-hidden="true"></span>
+            </div>
+            <div class="turn-page__back" aria-hidden="true"></div>
+          </div>
+
+          <div class="login-panel" id="loginPanel" inert>
+            <p class="eyebrow">READER VERIFICATION</p>
+            <h2 class="login-panel__title">欢迎回来</h2>
+            <p class="login-panel__line">A page is waiting for you.</p>
+            <form
+              class="login-form"
+              id="loginForm"
+              action="{{ url_for('main.login') }}"
+              method="post"
+              data-backend="true"
+              data-error="{{ 'true' if login_error else 'false' }}"
+              novalidate
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ next_url }}">
+              {% if login_error %}
+              <p class="login-form__error" role="alert">{{ login_error }}</p>
+              {% endif %}
+              <label class="field">
+                <span>邮箱</span>
+                <input type="email" name="email" placeholder="reader@memory.library" autocomplete="username">
+              </label>
+              <label class="field">
+                <span>密码</span>
+                <input type="password" name="password" placeholder="••••••••" autocomplete="current-password">
+              </label>
+              <button class="seal-button" type="submit">
+                <span>读者认证</span>
+                <span class="seal-button__en">Enter</span>
+              </button>
+            </form>
+            <p class="login-panel__hint">凭邀请函登记新的读者证</p>
+          </div>
+        </div>
+      </div>
+      <div class="book-edge" aria-hidden="true"></div>
+    </section>
+
+    <p class="login-hint" id="loginHint">点击或轻触书页，翻开读者名册</p>
+  </main>
+
+  <p class="login-footnote">记忆图书馆 · 仅限两位读者</p>
+
+  <script src="{{ url_for('main.prototype_asset', filename='js/login.js') }}?v=20261215i"></script>
+</body>
+</html>

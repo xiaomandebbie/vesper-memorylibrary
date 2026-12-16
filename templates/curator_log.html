@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>馆长日志 · {{ app_title }}</title>
+  <style>
+    @font-face {
+      font-family: "Huiwen Mincho Curator";
+      src: url("{{ url_for('main.prototype_asset', filename='assets/fonts/Huiwen-mincho.chat.woff2') }}") format("woff2");
+      font-display: swap;
+    }
+
+    :root {
+      --desk: #29251d;
+      --paper: #fcf8ed;
+      --paper-deep: #f3ead8;
+      --ink: #1e1710;
+      --muted: #756750;
+      --rule: rgba(40, 29, 18, .18);
+      --teal: #1f4d59;
+      --gold: #9c7d4b;
+      --serif: "Huiwen Mincho Curator", "Cormorant Garamond", Garamond, Georgia, serif;
+      --ui: "Noto Serif SC", "Songti SC", "Microsoft YaHei", serif;
+      --sans: "Inter", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--desk); }
+    body.curator-page {
+      margin: 0;
+      min-height: 100svh;
+      padding: clamp(28px, 6vh, 60px) clamp(16px, 4vw, 40px);
+      display: flex;
+      flex-direction: column;
+      color: #eee2ca;
+      font-family: var(--ui);
+      background:
+        linear-gradient(180deg, rgba(16, 12, 8, .22), rgba(16, 12, 8, .42)),
+        url("{{ url_for('main.prototype_asset', filename='assets/chat-shelf-bg.jpg') }}") center / cover no-repeat,
+        #17120d;
+    }
+    body.curator-page a:not(.curator-close) { color: inherit; }
+
+    .curator-topbar {
+      width: min(100%, 1240px);
+      margin: 0 auto;
+      padding: 22px 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 22px;
+      color: #c3a47b;
+    }
+    .curator-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .curator-brand__mark { color: #c3a47b; font-size: 17px; line-height: 1; }
+    .curator-brand__cn { color: #dbc39c; font-family: var(--serif); font-size: 22px; letter-spacing: .12em; line-height: 1; }
+    .curator-brand__en { color: rgba(231, 217, 189, .44); font-size: 9px; letter-spacing: .26em; text-transform: uppercase; }
+    .curator-back {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 32px;
+      padding: 6px 14px;
+      border: 1px solid rgba(61, 49, 35, .18);
+      border-radius: 999px;
+      background: #eadfc7;
+      color: #30291f;
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-decoration: none;
+      transition: background-color .2s ease, border-color .2s ease;
+    }
+    .curator-back:hover { background: #f3e8d2; border-color: rgba(61, 49, 35, .38); }
+    .curator-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .curator-close {
+      position: fixed;
+      z-index: 50;
+      top: clamp(12px, 2vw, 20px);
+      right: clamp(12px, 2vw, 20px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgba(61, 49, 35, .18);
+      border-radius: 50%;
+      background: #eadfc7;
+      color: #30291f;
+      font-family: var(--serif);
+      font-size: 25px;
+      line-height: 1;
+      text-decoration: none;
+      box-shadow: 0 8px 26px rgba(28, 22, 14, .13);
+      transition: background-color .2s ease, border-color .2s ease;
+    }
+    .curator-close:hover { background: #f3e8d2; border-color: rgba(61, 49, 35, .38); }
+    body.curator-page .curator-close { color: #30291f; }
+
+    .curator-main { width: min(100%, 1240px); margin: auto; }
+    .curator-hero {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 28px 0 44px;
+    }
+    .curator-hero__eyebrow {
+      margin: 0 0 10px;
+      color: rgba(231, 217, 189, .48);
+      font-family: var(--sans);
+      font-size: 10px;
+      letter-spacing: .34em;
+      text-transform: uppercase;
+    }
+    .curator-hero h1 {
+      margin: 0;
+      color: #f4e9d2;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(44px, 6.5vw, 82px);
+      letter-spacing: .06em;
+      line-height: 1;
+    }
+    .curator-hero__sub {
+      max-width: 30ch;
+      margin: 0 0 6px;
+      color: #c5b79e;
+      font-size: 14px;
+      line-height: 1.8;
+      text-align: right;
+    }
+
+    .flash-stack { display: grid; gap: 10px; margin: 0 0 22px; }
+    .flash {
+      padding: 11px 16px;
+      border: 1px solid rgba(31, 77, 89, .22);
+      border-radius: 6px;
+      background: rgba(252, 248, 237, .94);
+      color: #3a2f23;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .flash-error { border-color: rgba(146, 76, 55, .35); color: #7d372a; }
+    .flash-success { border-color: rgba(56, 107, 85, .35); color: #2f614d; }
+
+    .postcard-grid {
+      position: relative;
+      isolation: isolate;
+      display: block;
+      width: min(100%, 860px);
+      margin: 0 auto;
+      padding-bottom: 18px;
+    }
+    .postcard-grid::before,
+    .postcard-grid::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      border: 1px solid rgba(69, 50, 29, .14);
+      border-radius: 8px;
+      background: #f4ebda;
+      box-shadow: 0 12px 28px rgba(10, 9, 7, .18);
+    }
+    .postcard-grid::before {
+      inset: 13px 12px -10px 12px;
+      transform: rotate(-.45deg);
+      opacity: .72;
+    }
+    .postcard-grid::after {
+      inset: 23px 21px -18px 21px;
+      transform: rotate(.55deg);
+      opacity: .5;
+    }
+    .postcard {
+      position: relative;
+      isolation: isolate;
+      min-width: 0;
+      color: #3a2f23;
+      padding: 38px 30px 28px;
+      border: 1px solid rgba(69, 50, 29, .18);
+      border-radius: 8px;
+      background: linear-gradient(135deg, #fffefb 0%, var(--paper) 55%, var(--paper-deep) 100%);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, .68),
+        inset 0 0 44px rgba(120, 92, 52, .10),
+        0 2px 4px rgba(10, 9, 7, .18),
+        0 14px 34px rgba(10, 9, 7, .24);
+      scroll-margin-top: 28px;
+    }
+    .postcard::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .26;
+      mix-blend-mode: multiply;
+      background:
+        radial-gradient(circle at 13% 18%, rgba(151, 105, 55, .14) 0 1px, transparent 2px),
+        radial-gradient(circle at 86% 74%, rgba(128, 88, 46, .12) 0 1px, transparent 2px),
+        radial-gradient(circle at 62% 22%, rgba(158, 112, 60, .10) 0 1px, transparent 2px);
+      background-size: 91px 83px, 127px 113px, 73px 97px;
+      border-radius: inherit;
+    }
+    .postcard-grid .postcard {
+      display: none;
+    }
+    .postcard-grid .postcard.is-active {
+      display: block;
+      animation: postcard-switch .26s cubic-bezier(.2, .78, .2, 1) both;
+    }
+
+    .postcard__index {
+      position: absolute;
+      z-index: 3;
+      top: -14px;
+      left: 26px;
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      max-width: calc(100% - 52px);
+      padding: 0 11px;
+      border: 1px solid rgba(38, 27, 16, .18);
+      border-radius: 5px 5px 0 0;
+      background: var(--index-color, #b36b4d);
+      color: #241b12;
+      cursor: pointer;
+      font-family: var(--sans);
+      box-shadow: 0 -1px 0 rgba(255, 255, 255, .22) inset;
+      transition: filter .2s ease;
+    }
+    .postcard__index:hover { filter: brightness(1.04); }
+    .postcard__index-no {
+      flex: none;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .14em;
+    }
+    .postcard__index-name {
+      display: inline-block;
+      max-width: 0;
+      margin-left: 0;
+      overflow: hidden;
+      opacity: 0;
+      white-space: nowrap;
+      font-family: var(--serif);
+      font-size: 14px;
+      letter-spacing: .12em;
+      transition: max-width .25s ease, opacity .2s ease, margin-left .2s ease;
+    }
+    .postcard__index:focus-visible .postcard__index-name,
+    .postcard.is-label-open .postcard__index-name {
+      max-width: 9em;
+      margin-left: 8px;
+      opacity: 1;
+    }
+    @media (hover: hover) {
+      .postcard:hover .postcard__index-name {
+        max-width: 9em;
+        margin-left: 8px;
+        opacity: 1;
+      }
+    }
+
+    .postcard-tabs {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 7px;
+      width: min(100%, 860px);
+      margin: 0 auto -1px;
+      padding: 0 26px;
+    }
+    .postcard-tabs .postcard__index {
+      position: relative;
+      top: auto;
+      left: auto;
+      max-width: none;
+      border-bottom-color: transparent;
+      border-radius: 6px 6px 0 0;
+    }
+    .postcard-tabs .postcard__index-name {
+      max-width: 9em;
+      margin-left: 8px;
+      opacity: 1;
+    }
+    .postcard-tabs .postcard__index.is-active {
+      filter: brightness(1.06);
+      box-shadow: 0 8px 16px rgba(20, 15, 9, .18);
+    }
+    .postcard-tabs .postcard__index:not(.is-active) {
+      opacity: .76;
+    }
+
+    .postcard__stamp {
+      position: absolute;
+      top: 22px;
+      right: 24px;
+      width: 58px;
+      height: 58px;
+      border: 1.5px dashed color-mix(in srgb, var(--index-color, #b36b4d) 62%, #6f5b42);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      color: color-mix(in srgb, var(--index-color, #b36b4d) 64%, #5c4630);
+      font-family: var(--serif);
+      font-size: 8px;
+      letter-spacing: .08em;
+      line-height: 1.1;
+      opacity: .66;
+      transform: rotate(8deg);
+      pointer-events: none;
+    }
+    .postcard__stamp strong { font-size: 11px; font-weight: 400; letter-spacing: .16em; }
+
+    .postcard__body {
+      position: relative;
+      z-index: 1;
+      color: #3a2f23;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .postcard__section + .postcard__section {
+      margin-top: 22px;
+      padding-top: 20px;
+      border-top: 1px solid var(--rule);
+    }
+    .postcard__sub {
+      margin: 0 0 12px;
+      color: #5f4a31;
+      font-family: var(--serif);
+      font-size: 19px;
+      font-weight: 400;
+      letter-spacing: .06em;
+    }
+    .postcard__caption {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: .06em;
+    }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .hint {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.75;
+    }
+    .hint code {
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(93, 68, 36, .08);
+      font-family: Consolas, monospace;
+      font-size: .95em;
+    }
+    .empty {
+      margin: 6px 0 0;
+      color: rgba(92, 75, 51, .7);
+      font-size: 13px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .member-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+    }
+    .member-list li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar-dot {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(31, 77, 89, .12);
+      color: var(--teal);
+      font-family: var(--serif);
+      font-size: 15px;
+    }
+    .member-list strong { display: block; color: var(--ink); font-size: 14px; font-weight: 600; }
+    .member-list .muted { display: block; font-size: 11.5px; }
+
+    .invite-line {
+      display: grid;
+      gap: 5px;
+      margin-top: 13px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--rule);
+    }
+    .invite-url {
+      width: 100%;
+      padding: 7px 9px;
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      background: rgba(255, 255, 255, .48);
+      color: #4e3d2c;
+      font-size: 11.5px;
+      font-family: Consolas, monospace;
+    }
+
+    .record-list { display: grid; gap: 10px; }
+    .record-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed var(--rule);
+    }
+    .record-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .record-row strong { display: block; font-size: 14px; font-weight: 600; }
+    .record-row .muted { display: block; margin-top: 3px; font-size: 11.5px; }
+
+    .activity-list {
+      list-style: none;
+      display: grid;
+      gap: 0;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--rule);
+    }
+    .activity-item {
+      padding: 11px 0;
+      border-bottom: 1px solid var(--rule);
+      line-height: 1.55;
+    }
+    .activity-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 2px;
+      color: #8a7a60;
+      font-family: var(--sans);
+      font-size: 11px;
+    }
+    .activity-user { color: #6b5b45; font-weight: 600; }
+    .activity-text { display: block; font-size: 14px; }
+    .activity-text strong { color: #6d4e2c; margin-right: 5px; }
+    .activity-target { margin-right: 5px; }
+    .activity-detail { color: #7f705a; overflow-wrap: anywhere; }
+
+    .scroll-body {
+      max-height: 520px;
+      overflow: auto;
+      padding-right: 6px;
+      scrollbar-color: rgba(112, 88, 54, .35) transparent;
+    }
+    .scroll-body--records { max-height: 370px; }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .pager a { text-decoration: none; border-bottom: 1px solid rgba(31, 77, 89, .32); }
+
+    .postcard-form { display: grid; gap: 14px; }
+    .field { display: grid; gap: 5px; }
+    .field > span {
+      color: #67543c;
+      font-family: var(--sans);
+      font-size: 11px;
+      letter-spacing: .1em;
+    }
+    .field input {
+      width: 100%;
+      min-height: 38px;
+      padding: 8px 2px;
+      border: 0;
+      border-bottom: 1px solid rgba(42, 30, 17, .38);
+      border-radius: 0;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 18px;
+      outline: none;
+    }
+    .field input:focus { border-bottom-color: var(--teal); box-shadow: 0 1px 0 var(--teal); }
+    .field .hint { margin-top: 2px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 7px 16px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: var(--sans);
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-decoration: none;
+      transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+    }
+    .btn--ink { background: var(--teal); color: #fffaf0; }
+    .btn--ink:hover { background: #173f49; }
+    .btn--line { border-color: rgba(31, 77, 89, .36); background: transparent; color: var(--teal); }
+    .btn--line:hover { background: rgba(31, 77, 89, .08); }
+    .btn--small { min-height: 28px; padding: 4px 11px; font-size: 11px; }
+    .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+    .update-status {
+      margin: 10px 0 0;
+      color: #5d4a33;
+      font-size: 13px;
+    }
+    .postcard__form-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 13px;
+    }
+    .postcard__divider {
+      height: 1px;
+      margin: 22px 0;
+      background: var(--rule);
+    }
+
+    .curator-foot {
+      margin-top: 42px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(220, 200, 164, .18);
+      color: rgba(231, 217, 189, .4);
+      font-family: var(--sans);
+      font-size: 10px;
+      letter-spacing: .18em;
+      text-align: center;
+    }
+
+    @keyframes postcard-switch {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .postcard-grid .postcard.is-active { animation: none; }
+    }
+
+    @media (max-width: 860px) {
+      body.curator-page {
+        background:
+          linear-gradient(180deg, rgba(16, 12, 8, .22), rgba(16, 12, 8, .42)),
+          url("{{ url_for('main.prototype_asset', filename='assets/chat-shelf-bg-mobile.jpg') }}") center / cover no-repeat,
+          #17120d;
+      }
+      .postcard-tabs { padding: 0 18px; gap: 6px; }
+      .postcard-grid { padding-bottom: 14px; }
+      .curator-hero { align-items: flex-start; flex-direction: column; gap: 16px; padding-bottom: 34px; }
+      .curator-hero__sub { text-align: left; max-width: 42ch; }
+    }
+    @media (max-width: 600px) {
+      body.curator-page { padding: 18px 14px 24px; }
+      .curator-topbar { padding-top: 17px; }
+      .curator-brand__en { display: none; }
+      .postcard-tabs { padding: 0 16px; gap: 5px; }
+      .postcard-tabs .postcard__index { min-height: 26px; padding: 0 8px; }
+      .postcard-tabs .postcard__index-name { font-size: 12px; letter-spacing: .08em; }
+      .curator-hero { padding-top: 24px; }
+      .postcard { padding: 36px 20px 24px; }
+      .postcard__index { left: 18px; }
+      .postcard__stamp { top: 18px; right: 18px; width: 50px; height: 50px; }
+      .postcard__body { font-size: 13.5px; }
+      .record-row { flex-direction: column; }
+    }
+    @media (max-width: 760px) {
+      .curator-back { display: none; }
+      .curator-close { display: inline-flex; }
+    }
+  </style>
+</head>
+<body class="curator-page">
+  <a class="curator-close" href="{{ url_for('main.prototype_asset', filename='home.html') }}" aria-label="关闭馆长日志" title="关闭">×</a>
+
+  <main class="curator-main">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="flash-stack" role="status">
+        {% for category, message in messages %}
+        <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    <nav class="postcard-tabs" id="curatorTabs" role="tablist" aria-label="馆长日志栏目"></nav>
+    <section class="postcard-grid" aria-label="馆长日志栏目">
+      <article class="postcard" id="invite" style="--index-color:#b36b4d">
+        <button class="postcard__index" type="button" aria-label="邀请" aria-expanded="false">
+          <span class="postcard__index-no">01</span>
+          <span class="postcard__index-name">邀请</span>
+        </button>
+        <span class="postcard__stamp" aria-hidden="true"><span>记忆</span><strong>馆藏</strong><span>图书馆</span></span>
+        <div class="postcard__body">
+          <div class="postcard__section">
+            <h2 class="postcard__sub">成员</h2>
+            <ul class="member-list">
+              {% for user in users %}
+              <li>
+                <span class="avatar-dot">{{ user.display_name | initial }}</span>
+                <div>
+                  <strong>{{ user.display_name }}</strong>
+                  <span class="muted">{{ user.email }} · {{ '主人' if user.role == 'owner' else '共同编辑' }}</span>
+                </div>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div class="postcard__section">
+            <h2 class="postcard__sub">邀请链接</h2>
+            <p class="muted small">生成后 7 天内有效。</p>
+            <form method="post" action="{{ url_for('main.admin_invite') }}" class="postcard__form-row">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn--ink" type="submit">生成邀请链接</button>
+            </form>
+            {% for invite in invitations %}
+            <div class="invite-line">
+              <span class="muted small">有效期至 {{ invite.expires_at | short_time }}</span>
+              <input class="invite-url" type="text" readonly value="{{ url_for('main.invite', token=invite.token, _external=True) }}">
+            </div>
+            {% else %}
+            <p class="empty">还没有未使用的邀请链接。</p>
+            {% endfor %}
+          </div>
+        </div>
+      </article>
+
+      <article class="postcard" id="sealed" style="--index-color:#7f8662">
+        <button class="postcard__index" type="button" aria-label="封存记录" aria-expanded="false">
+          <span class="postcard__index-no">02</span>
+          <span class="postcard__index-name">封存记录</span>
+        </button>
+        <span class="postcard__stamp" aria-hidden="true"><span>记忆</span><strong>馆藏</strong><span>图书馆</span></span>
+        <div class="postcard__body">
+          <div class="postcard__section">
+            <h2 class="postcard__sub">已封存</h2>
+            {% if sealed_memories %}
+            <div class="scroll-body scroll-body--records">
+              <div class="record-list">
+                {% for memory in sealed_memories %}
+                <div class="record-row">
+                  <div>
+                    <strong>{{ memory.title }}</strong>
+                    <span class="muted">{{ memory.sealed_at_display }} · {{ memory.sealed_by_name }}</span>
+                  </div>
+                  <form method="post" action="{{ url_for('main.unseal_memory', memory_id=memory.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn--line btn--small" type="submit">解封</button>
+                  </form>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% else %}
+            <p class="empty">没有封存的记忆。</p>
+            {% endif %}
+          </div>
+          <div class="postcard__section">
+            <h2 class="postcard__sub">回收站</h2>
+            {% if deleted_memories %}
+            <div class="scroll-body scroll-body--records">
+              <div class="record-list">
+                {% for memory in deleted_memories %}
+                <div class="record-row">
+                  <div>
+                    <strong>{{ memory.title }}</strong>
+                    <span class="muted">{{ memory.deleted_at_display }}</span>
+                  </div>
+                  <form method="post" action="{{ url_for('main.restore_memory', memory_id=memory.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn--line btn--small" type="submit">恢复</button>
+                  </form>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+            {% else %}
+            <p class="empty">回收站是空的。</p>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+
+      <article class="postcard" id="readers" style="--index-color:#b28b4e">
+        <button class="postcard__index" type="button" aria-label="阅览者记录" aria-expanded="false">
+          <span class="postcard__index-no">03</span>
+          <span class="postcard__index-name">阅览者记录</span>
+        </button>
+        <span class="postcard__stamp" aria-hidden="true"><span>记忆</span><strong>馆藏</strong><span>图书馆</span></span>
+        <div class="postcard__body">
+          <div class="postcard__caption">
+            <span>共 {{ activity_total }} 条</span>
+            <span>最近在前</span>
+          </div>
+          {% if activities %}
+          <div class="scroll-body">
+            <ol class="activity-list">
+              {% for item in activities %}
+              <li class="activity-item">
+                <div class="activity-meta">
+                  <time>{{ item.created_display }}</time>
+                  <span class="activity-user">{{ item.user_name or '读者' }}</span>
+                </div>
+                <span class="activity-text">
+                  <strong>{{ item.verb }}</strong>
+                  {% if item.target_label %}<span class="activity-target">{{ item.target_label }}</span>{% endif %}
+                  {% if item.detail %}
+                    {% if item.action in ['search_memory', 'search_chat'] %}
+                    <span class="activity-detail">「{{ item.detail }}」</span>
+                    {% else %}
+                    <span class="activity-detail">{{ item.detail }}</span>
+                    {% endif %}
+                  {% endif %}
+                </span>
+              </li>
+              {% endfor %}
+            </ol>
+          </div>
+          {% if activity_pages > 1 %}
+          <nav class="pager" aria-label="阅览记录分页">
+            {% if activity_page > 1 %}
+            <a href="{{ url_for('main.admin', activity_page=activity_page - 1) }}#readers">上一页</a>
+            {% endif %}
+            <span>{{ activity_page }} / {{ activity_pages }}</span>
+            {% if activity_page < activity_pages %}
+            <a href="{{ url_for('main.admin', activity_page=activity_page + 1) }}#readers">下一页</a>
+            {% endif %}
+          </nav>
+          {% endif %}
+          {% else %}
+          <p class="empty">还没有阅览记录。打开一条记忆或搜索一次，这里就会出现。</p>
+          {% endif %}
+        </div>
+      </article>
+
+      <article class="postcard" id="site" style="--index-color:#6d8294">
+        <button class="postcard__index" type="button" aria-label="站点" aria-expanded="false">
+          <span class="postcard__index-no">04</span>
+          <span class="postcard__index-name">站点</span>
+        </button>
+        <span class="postcard__stamp" aria-hidden="true"><span>记忆</span><strong>馆藏</strong><span>图书馆</span></span>
+        <div class="postcard__body">
+          <form method="post" action="{{ url_for('main.settings') }}" class="postcard-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="section" value="site">
+            <label class="field">
+              <span>站点名称</span>
+              <input type="text" name="site_title" value="{{ site_title }}" maxlength="80" required>
+            </label>
+            <label class="field">
+              <span>副标题</span>
+              <input type="text" name="site_subtitle" value="{{ site_subtitle }}" maxlength="120" placeholder="例如：私人阅读室">
+            </label>
+            <label class="field">
+              <span>故事开始日期</span>
+              <input type="date" name="story_since" value="{{ story_since }}">
+              <small class="hint">首页会从这天开始计算“第 N 天”。</small>
+            </label>
+            <div class="postcard__form-row">
+              <button class="btn btn--ink" type="submit">保存站点</button>
+            </div>
+          </form>
+        </div>
+      </article>
+
+      <article class="postcard" id="names" style="--index-color:#9b6f78">
+        <button class="postcard__index" type="button" aria-label="称呼" aria-expanded="false">
+          <span class="postcard__index-no">05</span>
+          <span class="postcard__index-name">称呼</span>
+        </button>
+        <span class="postcard__stamp" aria-hidden="true"><span>记忆</span><strong>馆藏</strong><span>图书馆</span></span>
+        <div class="postcard__body">
+          <form method="post" action="{{ url_for('main.settings') }}" class="postcard-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="section" value="names">
+            {% for user in users %}
+            <label class="field">
+              <span>{{ '主人' if user.role == 'owner' else '搭档' }}的称呼</span>
+              <input type="text" name="display_name_{{ user.id }}" value="{{ user.display_name }}" maxlength="50" required>
+              <small class="hint">{{ user.email }}</small>
+            </label>
+            {% endfor %}
+            <div class="postcard__form-row">
+              <button class="btn btn--ink" type="submit">保存称呼</button>
+            </div>
+          </form>
+        </div>
+      </article>
+
+      <article class="postcard" id="update" style="--index-color:#5f7f78">
+        <button class="postcard__index" type="button" aria-label="更新" aria-expanded="false">
+          <span class="postcard__index-no">06</span>
+          <span class="postcard__index-name">更新</span>
+        </button>
+        <span class="postcard__stamp" aria-hidden="true"><span>记忆</span><strong>馆藏</strong><span>图书馆</span></span>
+        <div class="postcard__body" id="wechat-update" data-status-url="{{ url_for('main.wechat_update_status') }}">
+          <p class="muted">微信原始数据库只在这台电脑上，服务器读不到；这里提供本机一键脚本下载入口，也可以从网页把任务排给本机监听程序。</p>
+          <div class="postcard__form-row">
+            <a class="btn btn--line" href="{{ url_for('main.owner_wechat_update_script') }}">下载一键更新脚本</a>
+          </div>
+          <p class="hint">下载后双击运行；脚本会自动：解密微信 → 更新聊天原文 → 提取新记忆 → 更新短标题 → 重建聊天与记忆向量 → 更新可视化 → 重启站点。</p>
+          <p class="hint">运行前请保持电脑微信登录，更新期间不要关闭脚本窗口。项目根目录里也已经有同名的 <code>更新微信记录.bat</code>，直接双击即可。</p>
+          <div class="postcard__divider"></div>
+          <h2 class="postcard__sub">网页一键更新</h2>
+          <p class="hint">电脑开着、微信登录、监听程序在线时，点击后会在一分钟内自动开始。电脑离线时任务会等待，监听程序上线后领取。</p>
+          <form method="post" action="{{ url_for('main.wechat_update_request') }}" class="postcard__form-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button
+              class="btn btn--ink"
+              id="wechatUpdateButton"
+              type="submit"
+              {% if wechat_update.active %}disabled{% endif %}
+            >立即更新微信记录</button>
+          </form>
+          <p class="update-status" id="wechatUpdateStatus">
+            {% if wechat_update.job %}
+              任务 #{{ wechat_update.job.id }}：{% if wechat_update.job.status == 'pending' %}已排队，等待电脑领取{% elif wechat_update.job.status == 'running' %}电脑正在更新{% elif wechat_update.job.status == 'done' %}更新完成{% else %}更新失败{% endif %}{% if wechat_update.job.message %} · {{ wechat_update.job.message }}{% endif %}
+            {% else %}
+              还没有网页更新任务。
+            {% endif %}
+          </p>
+          <p class="update-status" id="wechatUpdateAgent">
+            {% if wechat_update.agent_online %}本机监听程序在线。{% else %}本机监听程序未连接。{% endif %}
+          </p>
+          <p class="hint">监听程序已配置为随 Windows 登录自动启动；如果状态显示未连接，可双击项目根目录的 <code>启动微信更新监听.bat</code> 手动启动。</p>
+          <div class="postcard__divider"></div>
+          <h2 class="postcard__sub">检索与 AI</h2>
+          <p class="muted">语义检索：{{ '已开启' if embeddings_enabled else '未开启（服务器未配置 SILICONFLOW_API_KEY）' }}</p>
+          <p class="muted">Embedding 模型：{{ embedding_model }}</p>
+          {% if chat_index %}
+          <p class="muted">对话原文语义索引：{{ chat_index.model_embedded_chunk_count }} / {{ chat_index.chunk_count }} 个片段</p>
+          <p class="muted">常驻向量索引：{{ '已载入' if chat_cache.loaded else '尚未载入' }}{% if chat_cache.loaded %}（{{ chat_cache.embedded_chunk_count }} 个片段）{% endif %}</p>
+          {% endif %}
+          <p class="hint">AI 只用于导入聊天时提取记忆，不参与日常展示。</p>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const tabBar = document.getElementById("curatorTabs");
+      const grid = document.querySelector(".postcard-grid");
+      const cards = Array.from(document.querySelectorAll(".postcard"));
+      const tabsById = new Map();
+      if (!tabBar || !grid || !cards.length) return;
+      let activeId = "";
+
+      cards.forEach(function (card) {
+        const tab = card.querySelector(".postcard__index");
+        if (!tab) return;
+        tab.style.setProperty("--index-color", card.style.getPropertyValue("--index-color"));
+        tab.removeAttribute("aria-expanded");
+        tab.removeAttribute("aria-label");
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", card.id);
+        tab.id = card.id + "-tab";
+        tab.setAttribute("aria-selected", "false");
+        tab.tabIndex = -1;
+        card.setAttribute("role", "tabpanel");
+        card.setAttribute("aria-labelledby", tab.id);
+        tabBar.appendChild(tab);
+        tabsById.set(card.id, tab);
+        tab.addEventListener("click", function () {
+          activate(card.id, true);
+        });
+      });
+
+      function cardFromHash() {
+        let id = window.location.hash.slice(1);
+        try {
+          id = decodeURIComponent(id);
+        } catch (error) {}
+        return cards.find(function (card) {
+          return card.id === id;
+        });
+      }
+
+      function activate(cardId, updateHash) {
+        const target = cards.find(function (card) {
+          return card.id === cardId;
+        }) || cards[0];
+        if (!target) return;
+        activeId = target.id;
+        cards.forEach(function (card) {
+          card.classList.toggle("is-active", card === target);
+        });
+        tabsById.forEach(function (tab, id) {
+          const on = id === target.id;
+          tab.classList.toggle("is-active", on);
+          tab.setAttribute("aria-selected", on ? "true" : "false");
+          tab.tabIndex = on ? 0 : -1;
+        });
+        if (updateHash) {
+          try {
+            window.history.replaceState(null, "", "#" + target.id);
+          } catch (error) {
+            window.location.hash = target.id;
+          }
+        }
+      }
+
+      tabBar.addEventListener("keydown", function (event) {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        const order = cards.map(function (card) { return card.id; });
+        const current = order.indexOf(activeId);
+        if (current < 0) return;
+        let next = current;
+        if (event.key === "ArrowLeft") next = (current - 1 + order.length) % order.length;
+        if (event.key === "ArrowRight") next = (current + 1) % order.length;
+        if (event.key === "Home") next = 0;
+        if (event.key === "End") next = order.length - 1;
+        event.preventDefault();
+        activate(order[next], true);
+        const tab = tabsById.get(order[next]);
+        if (tab) tab.focus({ preventScroll: true });
+      });
+
+      const initial = cardFromHash() || cards[0];
+      activate(initial && initial.id, false);
+      if (cardFromHash()) {
+        window.requestAnimationFrame(function () {
+          initial.scrollIntoView({ block: "start" });
+        });
+      }
+      window.addEventListener("hashchange", function () {
+        const target = cardFromHash();
+        if (target) activate(target.id, false);
+      });
+
+      const section = document.getElementById("wechat-update");
+      if (!section) return;
+      const status = document.getElementById("wechatUpdateStatus");
+      const agent = document.getElementById("wechatUpdateAgent");
+      const button = document.getElementById("wechatUpdateButton");
+      const labels = {
+        pending: "已排队，等待电脑领取",
+        running: "电脑正在更新",
+        done: "更新完成",
+        error: "更新失败"
+      };
+
+      function render(data) {
+        const job = data.job;
+        if (status) {
+          if (job) {
+            status.textContent =
+              "任务 #" + job.id + "：" + (labels[job.status] || job.status) +
+              (job.message ? " · " + job.message : "");
+          } else {
+            status.textContent = "还没有网页更新任务。";
+          }
+        }
+        if (button) button.disabled = Boolean(data.active);
+        if (agent) {
+          agent.textContent =
+            job && job.status === "running"
+              ? "本机正在执行更新。"
+              : data.agent_online
+                ? "本机监听程序在线。"
+                : "本机监听程序未连接。";
+        }
+      }
+
+      async function poll() {
+        try {
+          const response = await fetch(section.dataset.statusUrl, {
+            cache: "no-store",
+            headers: { Accept: "application/json" }
+          });
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          const data = await response.json();
+          if (data.ok) render(data);
+        } catch (error) {
+          if (agent) agent.textContent = "本机监听程序状态暂时不可用。";
+        }
+      }
+
+      poll();
+      window.setInterval(poll, 5000);
+    })();
+  </script>
+</body>
+</html>

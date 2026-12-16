@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}登录 · {{ app_title }}{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card">
+    <p class="eyebrow">WELCOME BACK</p>
+    <h1>回到我们的小宇宙</h1>
+    <p class="muted">登录后查看只属于你们的记忆。</p>
+    <form method="post" action="{{ url_for('main.login') }}" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <label class="field">
+        <span>邮箱</span>
+        <input type="email" name="email" required autocomplete="username" autofocus>
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <button class="btn btn-primary btn-full" type="submit">打开记忆库</button>
+    </form>
+    <p class="muted small">这是一个邀请制的私密空间。还没有账号？请让已经在这里的人给你发邀请链接。</p>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}加入记忆库 · {{ app_title }}{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card auth-card-wide">
+    <p class="eyebrow">AN INVITATION</p>
+    <h1>加入我们的记忆库</h1>
+    <p class="muted">这个邀请将在 {{ invitation.expires_at | short_time }} 过期。设置好你的账号，就可以一起编辑故事了。</p>
+    <form method="post" action="{{ url_for('main.invite', token=invitation.token) }}" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">
+        <span>邮箱</span>
+        <input type="email" name="email" required autocomplete="username">
+      </label>
+      <label class="field">
+        <span>你的称呼</span>
+        <input type="text" name="display_name" required maxlength="50">
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password">
+        <small class="hint">至少 8 位。</small>
+      </label>
+      <button class="btn btn-primary btn-full" type="submit">加入记忆库</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

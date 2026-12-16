@@ -1,0 +1,376 @@
+[
+  {
+    "h": 17.86,
+    "d": 11.83,
+    "th": 5.43,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#a8402c",
+    "label": null,
+    "foil": "#f4eee2",
+    "ink": "#f7f1e6",
+    "tool": "activity",
+    "edge": "plain",
+    "head": [
+      "#8e3323",
+      "#efe6d6"
+    ],
+    "marble": "shell",
+    "age": 0.06,
+    "pages": "dark"
+  },
+  {
+    "h": 16.04,
+    "d": 10.85,
+    "th": 4.45,
+    "style": "calf",
+    "bands": 5,
+    "leather": "#2f3a45",
+    "label": null,
+    "foil": "#d9dee1",
+    "ink": "#e7ecef",
+    "tool": "surfaces",
+    "edge": "plain",
+    "head": [
+      "#26303a",
+      "#dfe6e9"
+    ],
+    "marble": "stone",
+    "age": 0.05,
+    "pages": "light"
+  },
+  {
+    "h": 18.46,
+    "d": 12.31,
+    "th": 3.9,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#1d4a52",
+    "label": "#0e252a",
+    "foil": "#d9dee1",
+    "ink": "#e4eef0",
+    "tool": "drawer",
+    "edge": "speckle",
+    "head": [
+      "#173c43",
+      "#dfeaec"
+    ],
+    "marble": "peacock",
+    "age": 0.08,
+    "pages": "dark"
+  },
+  {
+    "h": 14.99,
+    "d": 10.21,
+    "th": 6.12,
+    "style": "calf",
+    "bands": 5,
+    "leather": "#c9b79c",
+    "label": null,
+    "foil": null,
+    "ink": "#23262b",
+    "tool": "node",
+    "edge": "plain",
+    "head": [
+      "#a3906f",
+      "#efe6d0"
+    ],
+    "marble": "stone",
+    "age": 0.1,
+    "pages": "dark"
+  },
+  {
+    "h": 19.53,
+    "d": 12.96,
+    "th": 4.73,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#2b3a2e",
+    "label": null,
+    "foil": "#c9a24a",
+    "ink": "#e6e9df",
+    "tool": "stack",
+    "edge": "gilt",
+    "head": [
+      "#22301f",
+      "#e2e8da"
+    ],
+    "marble": "peacock",
+    "age": 0.04,
+    "pages": "light"
+  },
+  {
+    "h": 15.59,
+    "d": 10.37,
+    "th": 3.34,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#191a1d",
+    "label": "#a8402c",
+    "foil": "#f2ece0",
+    "ink": "#f0eee9",
+    "tool": "grid",
+    "edge": "plain",
+    "head": [
+      "#141518",
+      "#e6e4de"
+    ],
+    "marble": "shell",
+    "age": 0.07,
+    "pages": "dark"
+  },
+  {
+    "h": 13.92,
+    "d": 9.56,
+    "th": 3.06,
+    "style": "boards",
+    "bands": 0,
+    "leather": "#e4dfd4",
+    "label": "#f4f0e7",
+    "foil": null,
+    "ink": "#23262b",
+    "tool": "image",
+    "edge": "plain",
+    "head": null,
+    "marble": "stone",
+    "age": 0.05,
+    "pages": "light"
+  },
+  {
+    "h": 16.95,
+    "d": 11.18,
+    "th": 6.68,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#3a3652",
+    "label": null,
+    "foil": "#d9dee1",
+    "ink": "#e8e6ef",
+    "tool": "prompt",
+    "edge": "plain",
+    "head": [
+      "#2e2b43",
+      "#e2e0ea"
+    ],
+    "marble": "shell",
+    "age": 0.06,
+    "pages": "light"
+  },
+  {
+    "h": 14.53,
+    "d": 9.88,
+    "th": 3.61,
+    "style": "calf",
+    "bands": 5,
+    "leather": "#c2952c",
+    "label": null,
+    "foil": null,
+    "ink": "#221b0e",
+    "tool": "cup",
+    "edge": "speckle",
+    "head": [
+      "#9d7822",
+      "#efe4c4"
+    ],
+    "marble": "stone",
+    "age": 0.12,
+    "pages": "light"
+  },
+  {
+    "h": 16.5,
+    "d": 10.69,
+    "th": 5,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#54372c",
+    "label": null,
+    "foil": "#c9a24a",
+    "ink": "#eadfcd",
+    "tool": "swap",
+    "edge": "gilt",
+    "head": [
+      "#432b22",
+      "#e6dcc6"
+    ],
+    "marble": "shell",
+    "age": 0.14,
+    "pages": "light"
+  },
+  {
+    "h": 19.83,
+    "d": 13.28,
+    "th": 4.04,
+    "style": "vellum",
+    "bands": 0,
+    "leather": "#ded6c4",
+    "label": null,
+    "foil": null,
+    "ink": "#2f2c25",
+    "tool": "window",
+    "edge": "plain",
+    "head": null,
+    "marble": "stone",
+    "age": 0.05,
+    "pages": "dark"
+  },
+  {
+    "h": 18.77,
+    "d": 12.64,
+    "th": 7.51,
+    "style": "calf",
+    "bands": 5,
+    "leather": "#22262a",
+    "label": null,
+    "foil": "#d9dee1",
+    "ink": "#e2e5e8",
+    "tool": "command",
+    "edge": "plain",
+    "head": [
+      "#1a1d21",
+      "#dfe2e5"
+    ],
+    "marble": "stone",
+    "age": 0.09,
+    "pages": "dark"
+  },
+  {
+    "h": 14.23,
+    "d": 9.4,
+    "th": 3.75,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#b04835",
+    "label": null,
+    "foil": "#f2ece0",
+    "ink": "#f7efe4",
+    "tool": "strike",
+    "edge": "plain",
+    "head": [
+      "#93372a",
+      "#f0e6d8"
+    ],
+    "marble": "shell",
+    "age": 0.05,
+    "pages": "light"
+  },
+  {
+    "h": 17.26,
+    "d": 11.34,
+    "th": 4.31,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#2a3a58",
+    "label": "#0f1726",
+    "foil": "#c9a24a",
+    "ink": "#e2e8f2",
+    "tool": "voice",
+    "edge": "gilt",
+    "head": [
+      "#213049",
+      "#dfe6f0"
+    ],
+    "marble": "peacock",
+    "age": 0.07,
+    "pages": "dark"
+  },
+  {
+    "h": 15.29,
+    "d": 10.04,
+    "th": 3.2,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#67375a",
+    "label": null,
+    "foil": "#f2ece0",
+    "ink": "#f2e6ee",
+    "tool": "check",
+    "edge": "plain",
+    "head": [
+      "#4f2945",
+      "#ece0e8"
+    ],
+    "marble": "shell",
+    "age": 0.06,
+    "pages": "light"
+  },
+  {
+    "h": 17.41,
+    "d": 11.66,
+    "th": 5.7,
+    "style": "calf",
+    "bands": 5,
+    "leather": "#2b4740",
+    "label": null,
+    "foil": "#d9dee1",
+    "ink": "#e0eae5",
+    "tool": "ladder",
+    "edge": "plain",
+    "head": [
+      "#213a34",
+      "#dde8e2"
+    ],
+    "marble": "stone",
+    "age": 0.11,
+    "pages": "dark"
+  },
+  {
+    "h": 18.1,
+    "d": 11.92,
+    "th": 4.6,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#4a4f58",
+    "label": "#a8402c",
+    "foil": "#f2ece0",
+    "ink": "#eceef1",
+    "tool": "motion",
+    "edge": "plain",
+    "head": [
+      "#3c414a",
+      "#e8eaee"
+    ],
+    "marble": "peacock",
+    "age": 0.06,
+    "pages": "light"
+  },
+  {
+    "h": 15.86,
+    "d": 10.52,
+    "th": 4.9,
+    "style": "morocco",
+    "bands": 5,
+    "leather": "#8c4a24",
+    "label": null,
+    "foil": "#c9a24a",
+    "ink": "#f2e6d4",
+    "tool": "loop",
+    "edge": "gilt",
+    "head": [
+      "#733c1c",
+      "#eee2ce"
+    ],
+    "marble": "shell",
+    "age": 0.09,
+    "pages": "dark"
+  },
+  {
+    "h": 17.2,
+    "d": 11.5,
+    "th": 5.2,
+    "style": "morocco",
+    "bands": 6,
+    "leather": "#2d3b34",
+    "label": "#1a221d",
+    "foil": "#c7ae73",
+    "ink": "#eee6d2",
+    "tool": "drawer",
+    "edge": "gilt",
+    "head": [
+      "#26332c",
+      "#e7ddc6"
+    ],
+    "marble": "stone",
+    "age": 0.08,
+    "pages": "dark"
+  }
+]

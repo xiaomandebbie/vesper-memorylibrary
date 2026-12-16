@@ -1,0 +1,104 @@
+# Architecture
+
+## Request flow
+
+```text
+Browser
+  ├─ /login, /setup, /invite           Flask auth / invitation pages
+  ├─ /proto/home.html                  3D home shelf shell (iframe)
+  │    └─ /proto/shelf.html            Three.js scene
+  │         └─ /proto/js/shelf-books.js generated shelf metadata
+  ├─ /proto/float.html                  memory manuals, "查看聊天原句"
+  ├─ /chats                             chat transcript postcard
+  ├─ /admin (馆长日志)                  owner-only curator log
+  └─ /api/...                           search, bookmarks, activity, updates
+```
+
+`app.py` owns authentication, routes, CSRF, settings, invitations, sealing, activity logs, and the chat-admin endpoints.
+
+`prototype_data.py` builds JSON-serializable payloads for the 3D home page:
+
+- approved memories and their covers, tags, annotations, notes and history
+- daily surfacing picks
+- reader profiles
+- countdown events and visualization stats
+
+`chat_search.py` reads the separate `chat.db`, provides FTS5 keyword retrieval and optional semantic ranking with cached embeddings. `chat_stats.py` also reads `chat.db` only, and writes the small visualization payload.
+
+## Data directories
+
+| Path | Contents | Git |
+| --- | --- | --- |
+| `data/memory.db` | users, memories, tags, annotations, revisions, settings, invites, activity | ignored |
+| `data/chat.db` | chat meta, messages, chunks, FTS5 index, optional embeddings | ignored |
+| `data/chat_stats.json` | precomputed visualization payload | ignored |
+| `data/uploads/` | uploaded memory images | ignored |
+| `data/memory_candidates/` | optional AI extraction output | ignored |
+
+The default demo seed uses fully synthetic data. Real chat exports and embedding API keys are supplied only through local environment files and are never committed.
+
+## Memory payload
+
+The home page receives one JSON object through `/proto/js/memory-library-data.js`. The current shape is intentionally straightforward:
+
+```text
+TODAY
+PROFILES
+COUNTDOWN
+CHAT_STATS
+MEMORIES
+SURFACING
+BOOKS
+REAL
+```
+
+`MEMORIES` is the largest field. A good next optimization is to return only summaries at first and fetch the complete story/annotations/history when a memory is opened.
+
+## Chat index
+
+The import script creates a single-talker chat index:
+
+```text
+chat_meta       session labels and counts
+chat_messages   normalized messages
+chat_chunks     overlapping context chunks
+chat_chunks_fts FTS5 trigram index
+```
+
+Searches return chunks plus their nearby messages. A memory can point to a chat chunk through its `source_ref` JSON:
+
+```json
+{
+  "source_message_ids": [1, 2, 3],
+  "source_excerpt": "an exact excerpt",
+  "title_en": "English title",
+  "short_title": "Short title",
+  "short_title_en": "Short English title"
+}
+```
+
+## Optional AI
+
+`SILICONFLOW_API_KEY` is the only AI credential consumed by the app. Without it:
+
+- the UI remains fully usable;
+- semantic chat search is disabled and keyword search is used;
+- memory and chat pages continue to work.
+
+No API key is stored in the repository.
+
+## Demo seed
+
+`scripts/seed_demo.py` creates both databases plus `chat_stats.json`. It uses generic names, synthetic messages, synthetic memories and clearly example annotations. The synthetic chat includes one memory source reference so the “查看聊天原句” flow can be exercised immediately.
+
+## WeChat / desktop updater
+
+The updater is optional and intentionally isolated in `scripts/`:
+
+1. decrypt local WeChat databases using your own external tooling;
+2. rebuild `data/chat.db`;
+3. upload/import on a server over SSH;
+4. run the embedding/extraction/candidate pipeline;
+5. restart the Flask service.
+
+All hostnames and paths are supplied by environment variables. No production host or account is embedded in the repository.

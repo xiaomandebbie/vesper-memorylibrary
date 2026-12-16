@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}创建记忆库 · {{ app_title }}{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card auth-card-wide">
+    <p class="eyebrow">FIRST CROSSING</p>
+    <h1>创建我们的记忆库</h1>
+    <p class="muted">这只需要做一次。你将成为记忆库的主人，之后可以邀请另一半加入。</p>
+    <form method="post" action="{{ url_for('main.setup') }}" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if setup_code_required %}
+      <label class="field">
+        <span>初始化码</span>
+        <input type="text" name="setup_code" required autocomplete="off">
+      </label>
+      {% endif %}
+      <label class="field">
+        <span>邮箱</span>
+        <input type="email" name="email" required autocomplete="username">
+      </label>
+      <label class="field">
+        <span>你的称呼</span>
+        <input type="text" name="display_name" required maxlength="50" placeholder="TA 平时怎么叫你">
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input type="password" name="password" required minlength="8" autocomplete="new-password">
+        <small class="hint">至少 8 位。</small>
+      </label>
+      <button class="btn btn-primary btn-full" type="submit">创建记忆库</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

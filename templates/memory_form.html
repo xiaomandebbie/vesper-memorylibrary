@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}{{ '编辑记忆' if memory else '记一条新记忆' }} · {{ app_title }}{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">{{ 'EDIT MEMORY' if memory else 'NEW MEMORY' }}</p>
+    <h1>{{ '编辑记忆' if memory else '记一条新记忆' }}</h1>
+  </div>
+</section>
+
+<form method="post" enctype="multipart/form-data" class="form-card" action="{{ url_for('main.memory_edit', memory_id=memory.id) if memory else url_for('main.memory_new') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <label class="field">
+    <span>标题</span>
+    <input type="text" name="title" value="{{ form.title or '' }}" maxlength="200" required placeholder="给这段记忆起个名字">
+  </label>
+
+  <div class="field-row">
+    <label class="field">
+      <span>日期</span>
+      <input type="date" name="event_date" value="{{ form.event_date or '' }}">
+    </label>
+    <label class="field field-narrow">
+      <span>重要度（1–10）</span>
+      <input type="number" name="weight" min="1" max="10" value="{{ form.weight or 5 }}">
+    </label>
+  </div>
+
+  <label class="field">
+    <span>标签</span>
+    <input type="text" name="tags" value="{{ form.tags_text or '' }}" placeholder="用逗号分开：旅行, 生日, 第一次">
+    <small class="hint">标签会用于筛选和每日记忆的推荐。</small>
+  </label>
+
+  <label class="field">
+    <span>故事</span>
+    <textarea name="story" rows="12" required placeholder="把这件事写下来吧……">{{ form.story or '' }}</textarea>
+  </label>
+
+  {% if memory and memory.images %}
+  <fieldset class="existing-images">
+    <legend>已有图片</legend>
+    <p class="hint">勾选下面的「删除」会移除对应图片。</p>
+    <div class="image-check-grid">
+      {% for image in memory.images %}
+      <label class="image-check">
+        <img src="{{ url_for('main.image_file', image_id=image.id) }}" alt="{{ image.caption or memory.title }}" loading="lazy">
+        <span><input type="checkbox" name="remove_image" value="{{ image.id }}"> 删除</span>
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endif %}
+
+  <label class="field">
+    <span>{{ '再添加图片' if memory else '添加图片' }}</span>
+    <input type="file" name="images" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/bmp">
+    <small class="hint">支持 JPG、PNG、WEBP、GIF、BMP；一次可以选择多张。</small>
+  </label>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">保存</button>
+    <a class="btn btn-ghost" href="{{ url_for('main.memory_detail', memory_id=memory.id) if memory else url_for('main.library') }}">取消</a>
+  </div>
+</form>
+{% endblock %}

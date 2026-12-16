@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}{{ memory.title }} · {{ app_title }}{% endblock %}
+
+{% block content %}
+<article class="memory-detail">
+  <div class="detail-head">
+    <div>
+      <p class="eyebrow">A MEMORY OF US</p>
+      <h1>{{ memory.title }}</h1>
+      <p class="detail-meta">
+        {{ memory.event_date | cn_date }}
+        <span>·</span>
+        重要度 {{ memory.weight }}/10
+        {% for tag in memory.tags %}
+        <a class="tag" href="{{ url_for('main.library', tag=tag) }}">#{{ tag }}</a>
+        {% endfor %}
+      </p>
+    </div>
+    <a class="btn btn-ghost" href="{{ url_for('main.memory_edit', memory_id=memory.id) }}">编辑</a>
+  </div>
+
+  {% if memory.images %}
+  <div class="gallery">
+    {% for image in memory.images %}
+    <figure>
+      <img src="{{ url_for('main.image_file', image_id=image.id) }}" alt="{{ image.caption or memory.title }}" loading="lazy">
+      {% if image.caption %}<figcaption>{{ image.caption }}</figcaption>{% endif %}
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="story">{{ memory.story }}</div>
+
+  <div class="detail-footer">
+    <span>记录人：{{ memory.created_by_name or '—' }}</span>
+    <span>最后修改：{{ memory.updated_by_name or '—' }} · {{ memory.updated_at_display }}</span>
+    {% if memory.source != 'manual' %}<span>来源：聊天提取</span>{% endif %}
+  </div>
+
+  {% if memory.source != 'manual' %}
+  <p><a class="text-link" href="{{ url_for('main.chats', memory=memory.id) }}">查看聊天原句 →</a></p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('main.memory_delete', memory_id=memory.id) }}" class="danger-zone" data-confirm="确定把这条记忆移到回收站吗？">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="link-button danger" type="submit">移到回收站</button>
+  </form>
+
+  <a class="text-link" href="{{ url_for('main.library') }}">← 回到记忆库</a>
+</article>
+{% endblock %}

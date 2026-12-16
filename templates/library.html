@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_memory_card.html" import card %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">MEMORY LIBRARY</p>
+    <h1>记忆库</h1>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('main.memory_new') }}">+ 记一条</a>
+</section>
+
+<form class="filter-bar" method="get" action="{{ url_for('main.library') }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="搜标题、故事、标签……">
+  {% if selected_tag %}<input type="hidden" name="tag" value="{{ selected_tag }}">{% endif %}
+  <select name="sort" aria-label="排序方式">
+    <option value="updated" {% if sort == 'updated' %}selected{% endif %}>最近修改</option>
+    <option value="date" {% if sort == 'date' %}selected{% endif %}>事件日期</option>
+    <option value="weight" {% if sort == 'weight' %}selected{% endif %}>重要度</option>
+  </select>
+  <button class="btn btn-ghost" type="submit">筛选</button>
+</form>
+
+<div class="tag-row">
+  <a class="tag {% if not selected_tag %}tag-active{% endif %}" href="{{ url_for('main.library', q=q, sort=sort) }}">全部</a>
+  {% for name, count in all_tags %}
+  <a class="tag {% if selected_tag == name %}tag-active{% endif %}" href="{{ url_for('main.library', q=q, tag=name, sort=sort) }}">#{{ name }} <span>{{ count }}</span></a>
+  {% endfor %}
+</div>
+
+<p class="result-note">
+  共 {{ total_results }} 条
+  {% if q %}
+    {% if embeddings_enabled %}，按关键词 + 语义排序{% else %}，按关键词匹配{% endif %}
+  {% endif %}
+</p>
+
+{% if memories %}
+<div class="memory-grid">
+  {% for memory in memories %}
+  {{ card(memory, show_weight=true) }}
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-mark">✦</div>
+  <h3>没有找到匹配的记忆</h3>
+  <p>换一个关键词，或者先把这段故事记下来。</p>
+  <a class="btn btn-primary" href="{{ url_for('main.memory_new') }}">记一条新记忆</a>
+</div>
+{% endif %}
+{% endblock %}

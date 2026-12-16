@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#29251d">
+  <meta name="description" content="记忆浮现：从记忆图书馆里抽出来的三本记忆手册。">
+  <title>记忆浮现 · 记忆图书馆</title>
+  <script>
+    try {
+      if (new URLSearchParams(window.location.search).get("memory")) {
+        document.documentElement.classList.add("memory-entry");
+      }
+    } catch (error) {}
+  </script>
+  <style>
+    html.memory-entry #categoryGallery { display: none !important; }
+    html.memory-entry .hero-word { display: none !important; }
+  </style>
+  <link rel="stylesheet" href="css/float.css?v=20261216c">
+  <link rel="stylesheet" href="css/float-custom.css?v=20261216c">
+</head>
+<body data-mode="gallery">
+  <main class="stage" aria-label="记忆浮现，从记忆图书馆里抽出来的三本记忆手册">
+    <header class="topbar">
+      <span class="brand" aria-label="记忆图书馆">
+        <span class="brand__cn">记忆图书馆</span>
+        <span class="brand__en">The Memory Library</span>
+      </span>
+      <div class="nav-actions">
+        <button class="ticket-button" id="backButton" type="button">返回</button>
+      </div>
+    </header>
+
+    <h1 class="hero-word" aria-hidden="true">记忆</h1>
+
+    <section class="gallery" id="categoryGallery" aria-label="记忆浮现的三本书">
+      <button
+        class="book-card"
+        type="button"
+        data-book="then"
+        aria-label="翻开《往期回顾》"
+        style="
+          --cover-color: #eadfc7;
+          --cover-ink: #31291e;
+          --cover: url('../assets/covers/cover-compass.jpg');
+        "
+      >
+        <span class="book" aria-hidden="true">
+          <span class="book-shadow"></span>
+          <span class="book-back"></span>
+          <span class="page-block"></span>
+          <span class="page-fan"><i></i><i></i><i></i><i></i></span>
+          <span class="front-cover">
+            <span class="cover-copy" style="--cover-ink: #31291e">
+              <span class="cover-kicker">MEMORY MANUAL · I</span>
+              <span class="cover-title">往期回顾</span>
+              <span class="cover-subtitle">Then &amp; Now</span>
+              <span></span>
+              <span class="cover-footer">一年前 · 上个月 · 七天前</span>
+            </span>
+          </span>
+          <span class="open-badge">翻开</span>
+        </span>
+      </button>
+
+      <button
+        class="book-card"
+        type="button"
+        data-book="heart"
+        aria-label="翻开《心动书单》"
+        style="
+          --cover-color: #eadfc7;
+          --cover-ink: #4b281a;
+          --cover: url('../assets/covers/cover-roots.jpg');
+        "
+      >
+        <span class="book" aria-hidden="true">
+          <span class="book-shadow"></span>
+          <span class="book-back"></span>
+          <span class="page-block"></span>
+          <span class="page-fan"><i></i><i></i><i></i><i></i></span>
+          <span class="front-cover">
+            <span class="cover-copy" style="--cover-ink: #4b281a">
+              <span class="cover-kicker">MEMORY MANUAL · II</span>
+              <span class="cover-title">心动书单</span>
+              <span class="cover-subtitle">Heart List</span>
+              <span></span>
+              <span class="cover-footer">示例 · 分类 · 记忆</span>
+            </span>
+          </span>
+          <span class="open-badge">翻开</span>
+        </span>
+      </button>
+
+      <button
+        class="book-card"
+        type="button"
+        data-book="hidden"
+        aria-label="翻开《小众独家》"
+        style="
+          --cover-color: #eadfc7;
+          --cover-ink: #293024;
+          --cover: url('../assets/covers/cover-arrow.jpg');
+        "
+      >
+        <span class="book" aria-hidden="true">
+          <span class="book-shadow"></span>
+          <span class="book-back"></span>
+          <span class="page-block"></span>
+          <span class="page-fan"><i></i><i></i><i></i><i></i></span>
+          <span class="front-cover">
+            <span class="cover-copy" style="--cover-ink: #293024">
+              <span class="cover-kicker">MEMORY MANUAL · III</span>
+              <span class="cover-title">小众独家</span>
+              <span class="cover-subtitle">Hidden Gems</span>
+              <span></span>
+              <span class="cover-footer">很久没被翻开 · 权重很低</span>
+            </span>
+          </span>
+          <span class="open-badge">翻开</span>
+        </span>
+      </button>
+    </section>
+    <section class="gallery gallery--memory" id="memoryGallery" aria-label="记忆" hidden></section>
+
+    <section class="detail-panel" id="detailPanel" aria-live="polite" aria-hidden="true" inert>
+      <h2 class="detail-title" id="detailTitle">心动书单</h2>
+      <nav class="detail-tabs" id="detailTabs" aria-label="切换记忆手册">
+        <button type="button" data-switch-book="then">往期回顾</button>
+        <button type="button" data-switch-book="heart">心动书单</button>
+        <button type="button" data-switch-book="hidden">小众独家</button>
+      </nav>
+      <div class="detail-scroll" id="detailScroll" tabindex="0" aria-label="记忆说明">
+        <div id="categorySections">
+          <section class="doc-section" aria-labelledby="memoriesLabel">
+            <p class="doc-label" id="memoriesLabel">三条记忆</p>
+            <ol class="doc-steps" id="detailSteps"></ol>
+          </section>
+        </div>
+        <div id="memorySections" hidden>
+          <div class="memory-meta" id="memoryMeta"></div>
+          <div class="memory-story" id="memoryStory"></div>
+          <section class="memory-history" id="memoryHistory"></section>
+        </div>
+      </div>
+      <div class="bottom-dock">
+        <div class="meta-row meta-row--year" aria-label="年份">
+          <span class="year" id="detailYear">2026</span>
+        </div>
+        <hr class="detail-rule">
+        <div class="action-rail" aria-label="记忆操作">
+          <button class="pill language category-action" id="clueButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+              <path d="M15.4 15.4 21 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"/>
+            </svg>
+            浮现线索
+          </button>
+          <button class="pill" id="notesButton" type="button">读批注</button>
+          <button class="pill memory-action" id="editButton" type="button" hidden>编辑</button>
+          <button class="pill memory-action admin-action" id="sealButton" type="button" hidden>封存</button>
+          <button class="pill category-action" id="guideButton" type="button">翻页指南</button>
+          <button class="pill icon-only" id="saveButton" type="button" aria-label="收藏这本书" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6.8 4.2h10.4v15.6L12 16.6l-5.2 3.2V4.2Z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <section class="reader-book" id="readerBook" role="dialog" aria-modal="true" aria-label="翻开的书" hidden>
+    <div class="reader-book__shade" data-reader-close="true"></div>
+    <div class="reader-book__wrap">
+      <div class="reader-book__object" id="readerBookObject" tabindex="-1">
+        <div class="reader-book__spread">
+          <article class="reader-book__leaf reader-book__leaf--left">
+            <h2 class="reader-book__title" id="readerBookTitle"></h2>
+            <p class="reader-book__note" id="readerBookNote"></p>
+          </article>
+          <article class="reader-book__leaf reader-book__leaf--right">
+            <p class="reader-book__mobile-title" id="readerBookMobileTitle"></p>
+            <div class="reader-book__page-content" id="readerBookContent"></div>
+          </article>
+        </div>
+        <div class="reader-book__cover" aria-hidden="true">
+          <span class="reader-book__cover-kicker">THE MEMORY LIBRARY</span>
+          <span class="reader-book__cover-title" id="readerBookCoverTitle"></span>
+          <span class="reader-book__cover-footer">阅读 · 合上 · 再读</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="note-layer" id="noteLayer" role="dialog" aria-modal="true" aria-label="批注" hidden>
+    <div class="note-layer__shade" data-note-close="true"></div>
+    <div class="note-layer__stack" id="noteLayerStack" tabindex="-1"></div>
+  </section>
+
+  <section class="edit-layer" id="annotationLayer" role="dialog" aria-modal="true" aria-labelledby="annotationHeading" hidden>
+    <div class="edit-layer__shade" data-annotation-close="true"></div>
+    <form class="edit-card annotation-card" id="annotationForm">
+      <header class="edit-card__head">
+        <p class="eyebrow">ANNOTATE</p>
+        <h2 id="annotationHeading">给这句话加批注</h2>
+      </header>
+      <p class="annotation-quote" id="annotationQuote"></p>
+      <div class="annotation-existing" id="annotationExisting" hidden></div>
+      <label class="edit-field">
+        <span>我的批注</span>
+        <textarea id="annotationNote" name="note" rows="4" maxlength="1000" required></textarea>
+      </label>
+      <p class="edit-error" id="annotationError" role="alert" hidden></p>
+      <div class="edit-card__actions">
+        <button class="pill" id="annotationCancel" type="button">取消</button>
+        <button class="pill edit-save" type="submit">保存批注</button>
+      </div>
+      <input type="hidden" name="csrf_token" id="annotationCsrf">
+      <input type="hidden" name="sentence_index" id="annotationIndex">
+    </form>
+  </section>
+
+  <section class="edit-layer" id="editLayer" role="dialog" aria-modal="true" aria-labelledby="editHeading" hidden>
+    <div class="edit-layer__shade" data-edit-close="true"></div>
+    <form class="edit-card" id="editForm">
+      <header class="edit-card__head">
+        <p class="eyebrow">EDIT MEMORY</p>
+        <h2 id="editHeading">编辑记忆</h2>
+      </header>
+      <label class="edit-field">
+        <span>封面标题（最多 8 个字）</span>
+        <input name="short_title" id="editShort" maxlength="8" required>
+      </label>
+      <label class="edit-field">
+        <span>完整标题</span>
+        <input name="title" id="editTitle" maxlength="200" required>
+      </label>
+      <label class="edit-field">
+        <span>英文封面标题</span>
+        <input name="short_title_en" id="editShortEn" maxlength="36">
+      </label>
+      <label class="edit-field">
+        <span>记忆内容</span>
+        <textarea name="story" id="editStory" rows="7" required></textarea>
+      </label>
+      <div class="edit-card__row">
+        <label class="edit-field">
+          <span>日期</span>
+          <input type="date" name="event_date" id="editDate">
+        </label>
+        <label class="edit-field">
+          <span>重要度</span>
+          <input type="number" name="weight" id="editWeight" min="1" max="10" value="5">
+        </label>
+      </div>
+      <label class="edit-field">
+        <span>标签（逗号分隔）</span>
+        <input name="tags" id="editTags">
+      </label>
+      <p class="edit-error" id="editError" role="alert" hidden></p>
+      <div class="edit-card__actions">
+        <button class="pill" id="editCancel" type="button">取消</button>
+        <button class="pill edit-save" type="submit">保存</button>
+      </div>
+      <input type="hidden" name="csrf_token" id="editCsrf">
+    </form>
+  </section>
+
+  <script>
+    (function () {
+      function shanghaiDay(date) {
+        const shifted = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+        return (
+          shifted.getUTCFullYear() +
+          "-" +
+          String(shifted.getUTCMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(shifted.getUTCDate()).padStart(2, "0")
+        );
+      }
+      try {
+        if (window.parent !== window && window.parent.MemoryLibraryData) {
+          const parentData = window.parent.MemoryLibraryData;
+          if (parentData.TODAY === shanghaiDay(new Date())) {
+            window.MemoryLibraryData = parentData;
+            return;
+          }
+        }
+      } catch (error) {}
+      document.write('<script src="js/memory-library-data.js?v=20261216b"><\/script>');
+    })();
+  </script>
+<script src="js/float.js?v=20261216f"></script>
+</body>
+</html>
