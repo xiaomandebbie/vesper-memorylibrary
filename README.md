@@ -29,6 +29,7 @@ GitHub：<https://github.com/xiaomandebbie/vesper-memorylibrary>
 - **记忆可视化**：聊天量、发言比例、按月分布、时段分布、消息类型等。
 - **关键词网络**：记忆可视化第二页，展示已审核记忆的标签共现网络；支持悬停详情、点击展开邻居和深度滑杆。关键词连接度也参与“心动书单”的每日推荐权重。
 - **记忆权重成长**：查看、搜索命中、对话反馈会缓慢增加有效权重，并向共享标签的一级相关记忆传播；手动权重仍可在编辑页调整为 1–10，自动修正不会覆盖手动值。
+- **首屏轻量与按需加载**：首页只下发记忆摘要；记忆库全文索引在打开记忆库时按需加载，完整故事、批注和修改记录在打开记忆时加载。关键词网络在 Web Worker 中计算布局，不阻塞主线程。
 - **馆长日志**：邀请、封存记录、阅览者记录、站点设置、称呼设置和可选的本机微信更新任务。
 - **可选 AI**：配置 SiliconFlow API 后启用记忆与聊天片段的语义向量；不配置时使用 SQLite 全文检索，基础功能仍然可用。
 - **开袋即食**：仓库自带可重复运行的合成演示数据生成脚本。
@@ -153,11 +154,22 @@ python app.py
 | `SILICONFLOW_API_KEY` | 可选，语义向量 API Key | 空（关闭语义检索） |
 | `SILICONFLOW_BASE_URL` | Embedding API 地址 | `https://api.siliconflow.cn/v1` |
 | `SILICONFLOW_EMBEDDING_MODEL` | Embedding 模型 | `BAAI/bge-m3` |
+| `ALLOWED_HOSTS` | 允许访问的应用 Host 白名单（逗号分隔）；留空不启用 | 空 |
+| `SESSION_COOKIE_NAME` | Session Cookie 名称；建议使用 `__Host-` 前缀并配合 HTTPS | `memory_library_session` |
+| `SESSION_COOKIE_SECURE` | 仅通过 HTTPS 发送 Session Cookie | `0` |
 | `MEMORY_SSH_HOST` / `MEMORY_SSH_PORT` | 可选的桌面更新器远程主机 | 空 / `22` |
 | `MEMORY_REMOTE_DIR` | 可选的远程部署目录 | `/opt/memory-library` |
 | `MEMORY_WECHAT_TOOLS_DIR` | 可选的 WeChat 工具目录 | 仓库根目录 |
 
 `.env` 不应提交进 Git。生产环境把 `SESSION_COOKIE_SECURE=1` 打开，并让站点只通过 HTTPS 访问。
+
+如果站点放在子域名上，建议同时做三层隔离：
+
+1. 反向代理只写该子域名的独立 vhost 和独立证书，不改主域名配置；
+2. 设置 `ALLOWED_HOSTS=该子域名`，让应用直接拒绝其他 Host（可在列表里保留本机健康检查地址）；
+3. 把 `SESSION_COOKIE_NAME` 设为 `__Host-` 前缀名称，例如 `__Host-memory-session`，并保持 `SESSION_COOKIE_SECURE=1`。浏览器会强制它只用于当前精确主机、必须 Secure、且不能带 Domain。
+
+`__Host-` 前缀会让旧 Cookie 失效，升级后需要重新登录一次。
 
 ## 数据与隐私
 
@@ -226,11 +238,10 @@ gunicorn -w 2 -b 127.0.0.1:8008 wsgi:app
 python -m unittest discover tests
 ```
 
-当前测试覆盖登录、初始化、记忆 CRUD、聊天检索、馆长日志、协议、压缩和缓存行为。
+当前测试覆盖登录、初始化、记忆 CRUD、聊天检索、馆长日志、协议、压缩、缓存、摘要/全文索引载荷和 Host 白名单。
 
 ## 后续方向
 
-- 把首页的 `MEMORIES` 拆成“列表摘要 + 详情按需加载”，减少首屏数据量。
 - 增加 Docker Compose / 一键部署脚本和 CI。
 - 为演示数据增加更完整的导入、导出和备份工具。
 - 继续做手机端性能与可访问性优化。

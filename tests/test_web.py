@@ -200,9 +200,44 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(memory["title"], "真实记忆")
         self.assertEqual(memory["tags"], ["真实"])
         self.assertEqual(memory["date"], "2026.02.01")
+        self.assertIn("聊天", memory["story"])
+        self.assertIn("notes", memory)
         self.assertEqual(len(payload["SURFACING"]["heart"]["entries"]), 1)
         self.assertIn("TAG_GRAPH", payload)
         self.assertEqual(len(payload["TAG_GRAPH"]["nodes"]), 1)
+
+        summary_response = self.client.get(
+            "/proto/js/memory-library-data.js?detail=summary"
+        )
+        self.assertEqual(summary_response.status_code, 200)
+        summary_payload = json.loads(
+            summary_response.get_data(as_text=True).split("=", 1)[1].strip().rstrip(";")
+        )
+        summary_memory = next(iter(summary_payload["MEMORIES"].values()))
+        self.assertEqual(summary_memory["title"], "真实记忆")
+        for key in ("story", "notes", "annotations", "history"):
+            self.assertNotIn(key, summary_memory)
+
+        index_response = self.client.get("/api/memory-search-index")
+        self.assertEqual(index_response.status_code, 200)
+        index_payload = index_response.get_json()
+        self.assertIn("真实记忆", index_payload["items"][f"m{memory_id}"])
+        self.assertIn("从聊天里提取", index_payload["items"][f"m{memory_id}"])
+
+    def test_allowed_hosts_rejects_main_and_unknown_hosts(self) -> None:
+        original = self.app.config.get("ALLOWED_HOSTS")
+        self.app.config["ALLOWED_HOSTS"] = ["memlib.example"]
+        try:
+            allowed = self.client.get(
+                "/login", base_url="https://memlib.example"
+            )
+            self.assertEqual(allowed.status_code, 200)
+            blocked = self.client.get(
+                "/login", base_url="https://vesperphosphor.example"
+            )
+            self.assertEqual(blocked.status_code, 404)
+        finally:
+            self.app.config["ALLOWED_HOSTS"] = original
 
     def test_tag_graph_and_heart_connection_weights(self) -> None:
         records = [

@@ -13,6 +13,8 @@
   const CURRENT_USER = window.MemoryLibraryData.CURRENT_USER || {};
   let COUNTDOWN_EVENTS = (window.MemoryLibraryData.COUNTDOWN || []).slice();
   let suppressLibrarySearchLog = false;
+  let memorySearchIndex = null;
+  let memorySearchIndexPromise = null;
   const APP_BASE = (function () {
     const index = window.location.pathname.indexOf("/proto/");
     return index === -1 ? "" : window.location.pathname.slice(0, index);
@@ -34,6 +36,25 @@
         keepalive: true
       }).catch(function () {});
     } catch (error) {}
+  }
+
+  function loadMemorySearchIndex() {
+    if (memorySearchIndex) return Promise.resolve(memorySearchIndex);
+    if (memorySearchIndexPromise) return memorySearchIndexPromise;
+    memorySearchIndexPromise = fetch(APP_BASE + "/api/memory-search-index", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    }).then(function (response) {
+      if (!response.ok) throw new Error("search_index_failed");
+      return response.json();
+    }).then(function (data) {
+      memorySearchIndex = data.items || {};
+      return memorySearchIndex;
+    }).catch(function () {
+      memorySearchIndexPromise = null;
+      return null;
+    });
+    return memorySearchIndexPromise;
   }
 
   function currentProfileId() {
@@ -1427,8 +1448,7 @@
           memory.fullTitle || "",
           memory.en,
           memory.fullEn || "",
-          memory.tags.join(" "),
-          String(memory.story || "").replace(/\{\{hl\}\}|\{\{\/hl\}\}/g, "")
+          memory.tags.join(" ")
         ].join(" ").toLowerCase()
       };
     });
@@ -1493,6 +1513,13 @@
       }, 1000);
     });
     if (more) more.addEventListener("click", appendPage);
+    loadMemorySearchIndex().then(function (index) {
+      if (!index) return;
+      entries.forEach(function (entry) {
+        entry.search += " " + (index[entry.id] || "");
+      });
+      if (input.value.trim()) filter();
+    });
   }
 
   function storyHtml(memory, memoryId) {
@@ -1890,6 +1917,7 @@
     let visibleNodes = topNodes.slice();
     let hoveredId = null;
     let screenNodes = [];
+    let visibleEdgesCache = [];
     let transform = { scale: 1, offsetX: 0, offsetY: 0 };
     let lastPointer = { x: 0, y: 0 };
 
@@ -1898,7 +1926,21 @@
       return Math.max(3.4, Math.min(11.5, 2.6 + Math.sqrt(value) * 0.72));
     }
 
-    function initializeLayout() {
+    let layoutReady = false;
+    let layoutWorker = null;
+
+    function finishLayout() {
+      if (layoutReady) return;
+      if (layoutWorker) {
+        layoutWorker.terminate();
+        layoutWorker = null;
+      }
+      layoutReady = true;
+      refreshVisible();
+      draw();
+    }
+
+    function fallbackLayout() {
       const d3lib = window.d3;
       if (d3lib && typeof d3lib.forceSimulation === "function") {
         const simulation = d3lib.forceSimulation(sourceNodes)
@@ -1924,6 +1966,44 @@
           node.y = Math.sin(angle) * radius;
         });
       }
+      finishLayout();
+    }
+
+    function initializeLayout() {
+      if (typeof window.Worker !== "function") {
+        fallbackLayout();
+        return;
+      }
+      try {
+        layoutWorker = new Worker(APP_BASE + "/proto/js/graph-layout-worker.js?v=20261217a");
+        layoutWorker.onmessage = function (event) {
+          const message = event.data || {};
+          if (!message.ok || !Array.isArray(message.positions)) {
+            fallbackLayout();
+            return;
+          }
+          const positions = new Map();
+          message.positions.forEach(function (position) {
+            positions.set(String(position.id), position);
+          });
+          sourceNodes.forEach(function (node) {
+            const position = positions.get(node.id);
+            if (position) {
+              node.x = Number(position.x) || 0;
+              node.y = Number(position.y) || 0;
+            }
+          });
+          finishLayout();
+        };
+        layoutWorker.onerror = function () {
+          fallbackLayout();
+        };
+        layoutWorker.postMessage({ nodes: sourceNodes, links: links });
+        return;
+      } catch (error) {
+        layoutWorker = null;
+      }
+      fallbackLayout();
     }
 
     initializeLayout();
@@ -1967,9 +2047,13 @@
       updateStatus();
     }
 
-    let visibleEdgesCache = [];
-
     function updateStatus() {
+      if (!layoutReady) {
+        if (status) status.textContent = "正在展开关键词网络…";
+        if (hint) hint.textContent = "布局在后台计算，页面仍然可以滚动和切换";
+        canvas.setAttribute("aria-label", "关键词网络布局计算中");
+        return;
+      }
       if (status) {
         if (selectedId) {
           status.textContent =
@@ -2034,6 +2118,7 @@
     function screenY(node) { return Number(node.y || 0) * transform.scale + transform.offsetY; }
 
     function draw() {
+      if (!layoutReady) return;
       resizeCanvas();
       computeTransform(visibleNodes);
       context.clearRect(0, 0, width, height);

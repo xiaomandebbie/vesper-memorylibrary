@@ -37,6 +37,22 @@ The daily heart list uses a connection-aware weighted pick: each memory's human-
 
 `apply_activity_weights()` computes this in the prototype payload, while `effective_activity_weights()` provides the same map to the server-rendered memory library and daily picks. The chat results page posts relevance feedback to `/api/chat-feedback`; linked memories are found through `source_ref.source_message_ids`. Feedback is also written to the activity log.
 
+## Progressive payloads
+
+The home page requests `memory-library-data.js?detail=summary`. In this mode the payload omits each memory's `story`, `notes`, `annotations`, and `history`; the server also skips the annotation and history queries. The full story and notes are loaded when a memory is opened in the floating reader. Opening the home memory library fetches `/api/memory-search-index` lazily so full-story search still works without putting all stories into the initial payload.
+
+The keyword network layout runs in `prototype/js/graph-layout-worker.js`. The worker imports the local D3 force modules, runs the same 80-tick simulation, and posts node coordinates back to the main thread. The canvas renders after coordinates arrive; browsers without Worker support fall back to the synchronous layout.
+
+## Host isolation
+
+For a subdomain deployment, three independent controls should be enabled:
+
+- the reverse proxy exposes only the exact subdomain with its own certificate and does not share the apex vhost;
+- `ALLOWED_HOSTS` rejects any request whose Host is not in the configured list, even if it reaches the app directly;
+- `SESSION_COOKIE_NAME` uses a `__Host-` prefix and `SESSION_COOKIE_SECURE=1`, so the browser confines the cookie to that exact HTTPS host with no Domain attribute.
+
+Flask already sets `SESSION_COOKIE_HTTPONLY` and `SESSION_COOKIE_SAMESITE=Lax`; no `Domain` is configured by default.
+
 `chat_search.py` reads the separate `chat.db`, provides FTS5 keyword retrieval and optional semantic ranking with cached embeddings. `chat_stats.py` also reads `chat.db` only, and writes the small visualization payload.
 
 ## Data directories

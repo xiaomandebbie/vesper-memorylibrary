@@ -768,9 +768,13 @@ def _surfacing(records: list[dict], today: date) -> tuple[dict, dict]:
     return surfacing, books
 
 
-def build_prototype_payload(db: sqlite3.Connection, today: date | None = None) -> dict:
-    history_by_memory = _history_entries(db)
-    annotations_by_memory = build_annotations(db)
+def build_prototype_payload(
+    db: sqlite3.Connection,
+    today: date | None = None,
+    include_details: bool = True,
+) -> dict:
+    history_by_memory = _history_entries(db) if include_details else {}
+    annotations_by_memory = build_annotations(db) if include_details else {}
     countdown_events = build_countdown_events(db)
     tags_by_memory: dict[int, list[str]] = {}
     for row in db.execute(
@@ -808,7 +812,6 @@ def build_prototype_payload(db: sqlite3.Connection, today: date | None = None) -
         full_en = str(ref.get("title_en") or "")
         short_title = str(ref.get("short_title") or full_title).strip()
         short_en = str(ref.get("short_title_en") or full_en).strip()
-        annotations = annotations_by_memory.get(memory_id, [])
         memory = {
             "id": memory_id,
             "title": short_title,
@@ -821,22 +824,28 @@ def build_prototype_payload(db: sqlite3.Connection, today: date | None = None) -
             "date": display_date,
             "dateISO": iso,
             "tags": tags_by_memory.get(memory_id, []),
-            "story": row["story"],
-            "notes": [
-                {
-                    "author": item["author"],
-                    "text": item["text"],
-                    "sentenceIndex": item["sentenceIndex"],
-                    "sentenceText": item["sentenceText"],
-                }
-                for item in annotations
-            ],
-            "annotations": annotations,
             "hasChatSource": bool(ref.get("source_message_ids")),
             "weight": row["weight"],
             "real": True,
-            "history": history_by_memory.get(memory_id, []),
         }
+        if include_details:
+            annotations = annotations_by_memory.get(memory_id, [])
+            memory.update(
+                {
+                    "story": row["story"],
+                    "notes": [
+                        {
+                            "author": item["author"],
+                            "text": item["text"],
+                            "sentenceIndex": item["sentenceIndex"],
+                            "sentenceText": item["sentenceText"],
+                        }
+                        for item in annotations
+                    ],
+                    "annotations": annotations,
+                    "history": history_by_memory.get(memory_id, []),
+                }
+            )
         memories[key] = memory
         records.append(
             {
@@ -883,6 +892,46 @@ def build_prototype_payload(db: sqlite3.Connection, today: date | None = None) -
         "BOOKS": books,
         "REAL": True,
     }
+
+
+def build_memory_search_index(db: sqlite3.Connection) -> dict[str, str]:
+    """Return the full-text search blobs separately from the home summary."""
+    tags_by_memory: dict[int, list[str]] = {}
+    for row in db.execute(
+        """
+        SELECT mt.memory_id, t.name
+        FROM memory_tags mt JOIN tags t ON t.id = mt.tag_id
+        ORDER BY mt.memory_id, t.name
+        """
+    ):
+        tags_by_memory.setdefault(int(row["memory_id"]), []).append(row["name"])
+    index: dict[str, str] = {}
+    rows = db.execute(
+        """
+        SELECT id, title, story, source_ref FROM memories
+        WHERE deleted_at IS NULL AND status = 'approved'
+        """
+    ).fetchall()
+    for row in rows:
+        memory_id = int(row["id"])
+        ref = _source_ref(row)
+        full_title = str(row["title"] or "")
+        full_en = str(ref.get("title_en") or "")
+        short_title = str(ref.get("short_title") or full_title).strip()
+        short_en = str(ref.get("short_title_en") or full_en).strip()
+        story = str(row["story"] or "").replace("{{hl}}", "").replace("{{/hl}}", "")
+        blob = " ".join(
+            [
+                short_title,
+                full_title,
+                short_en,
+                full_en,
+                " ".join(tags_by_memory.get(memory_id, [])),
+                story,
+            ]
+        )
+        index[f"m{memory_id}"] = blob.lower()
+    return index
 
 
 def _spine_lines(text: Any, max_chars: int = 10, max_lines: int = 5) -> list[str]:

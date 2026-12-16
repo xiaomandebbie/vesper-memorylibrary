@@ -49,6 +49,7 @@ from chat_search import (
 from prototype_data import (
     build_annotations,
     build_countdown_events,
+    build_memory_search_index,
     build_profiles,
     build_prototype_payload,
     build_shelf_books,
@@ -913,6 +914,11 @@ def create_app(test_config: dict | None = None) -> Flask:
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "0") == "1",
+        ALLOWED_HOSTS=[
+            host.strip().lower()
+            for host in (os.getenv("ALLOWED_HOSTS") or "").split(",")
+            if host.strip()
+        ],
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     )
     if test_config:
@@ -924,6 +930,17 @@ def create_app(test_config: dict | None = None) -> Flask:
         app.config["SECRET_KEY"] = get_or_create_secret(Path(app.config["DATA_DIR"]))
 
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
+    @app.before_request
+    def enforce_allowed_host():
+        allowed_hosts = app.config.get("ALLOWED_HOSTS") or []
+        if not allowed_hosts:
+            return None
+        host = (request.host or "").split(":", 1)[0].strip().lower()
+        if host not in allowed_hosts:
+            return "Not Found", 404
+        return None
+
     app.register_blueprint(bp)
     app.teardown_appcontext(close_db)
     app.teardown_appcontext(close_chat_db)
@@ -2357,7 +2374,8 @@ def prototype_asset(filename):
 def prototype_memory_data():
     if not g.get("user"):
         return "", 401, {"Content-Type": "application/javascript; charset=utf-8"}
-    payload = build_prototype_payload(get_db())
+    summary = request.args.get("detail") == "summary"
+    payload = build_prototype_payload(get_db(), include_details=not summary)
     payload["IS_ADMIN"] = g.user.get("role") == "owner"
     payload["CURRENT_USER"] = {
         "id": g.user["id"],
@@ -2385,6 +2403,12 @@ def prototype_memory_data():
     response.headers["Cache-Control"] = "no-cache"
     response.headers["ETag"] = etag
     return response
+
+
+@bp.route("/api/memory-search-index")
+@api_login_required
+def memory_search_index():
+    return jsonify({"ok": True, "items": build_memory_search_index(get_db())})
 
 
 @bp.route("/proto/js/shelf-books.js")
