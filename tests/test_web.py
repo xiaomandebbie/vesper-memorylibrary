@@ -223,7 +223,8 @@ class AppSmokeTests(unittest.TestCase):
         self.assertIn("与对方的全部对话", html)
         self.assertNotIn('class="chat-topbar"', html)
         self.assertNotIn('class="chat-footer"', html)
-        self.assertNotIn('id="chatBack"', html)
+        self.assertIn('id="chatBack"', html)
+        self.assertIn("data-home-url=", html)
 
         response = self.client.get("/api/chat/search?q=书店&limit=2")
         self.assertEqual(response.status_code, 200)

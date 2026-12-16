@@ -984,9 +984,14 @@
 </head>
 <body class="chat-page{% if embedded %} chat-page--embed{% endif %}">
   {% set embed_arg = 1 if embedded else None %}
-  {% if embedded %}
-  <button class="chat-close" id="chatBack" type="button" aria-label="关闭聊天原文" title="关闭">×</button>
-  {% endif %}
+  <button
+    class="chat-close"
+    id="chatBack"
+    type="button"
+    aria-label="{% if embedded %}关闭聊天原文{% else %}关闭聊天原文并返回记忆图书馆{% endif %}"
+    title="{% if embedded %}关闭{% else %}返回记忆图书馆{% endif %}"
+    data-home-url="{{ url_for('main.prototype_home') }}"
+  >×</button>
 
   <main class="chat-main">
     <article class="chat-card">
@@ -1163,11 +1168,15 @@
       const chatBack = document.getElementById("chatBack");
       if (chatBack) {
         chatBack.addEventListener("click", function () {
-          if (window.parent && window.parent !== window) {
+          if (document.body.classList.contains("chat-page--embed")) {
             window.parent.postMessage({ type: "chats-float:close" }, "*");
             return;
           }
-          window.history.back();
+          const memory = new URLSearchParams(window.location.search).get("memory");
+          const homeUrl = chatBack.dataset.homeUrl || "/proto/";
+          window.location.href = memory
+            ? homeUrl + "?view=memory&memory=" + encodeURIComponent(memory)
+            : homeUrl;
         });
       }
 
