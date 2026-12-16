@@ -53,6 +53,12 @@ For a subdomain deployment, three independent controls should be enabled:
 
 Flask already sets `SESSION_COOKIE_HTTPONLY` and `SESSION_COOKIE_SAMESITE=Lax`; no `Domain` is configured by default.
 
+## PWA
+
+`prototype/manifest.webmanifest` is served from the domain root (scope `/`) with `display: standalone`, `start_url: /`, theme colors matching the library, and normal plus maskable icons under `prototype/assets/icons/`. The home and login pages link the manifest and include the iOS standalone metadata and apple-touch-icon.
+
+`prototype/sw.js` is served at `/sw.js` with root scope. It caches only static files under `/proto/css/`, `/proto/assets/` (excluding videos), and `/proto/js/` (excluding the dynamic `memory-library-data.js` and `shelf-books.js`); API, login, HTML, and chat requests are left to the network. Existing home-screen shortcuts created before the manifest was added need to be removed and re-added once.
+
 `chat_search.py` reads the separate `chat.db`, provides FTS5 keyword retrieval and optional semantic ranking with cached embeddings. `chat_stats.py` also reads `chat.db` only, and writes the small visualization payload.
 
 ## Data directories

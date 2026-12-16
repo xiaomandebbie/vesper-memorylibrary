@@ -479,6 +479,30 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(first.headers.get("Cache-Control"), "no-cache")
         first.close()
 
+    def test_pwa_manifest_service_worker_and_metadata(self) -> None:
+        manifest = self.client.get("/manifest.webmanifest")
+        self.assertEqual(manifest.status_code, 200)
+        manifest_data = json.loads(manifest.get_data(as_text=True))
+        self.assertEqual(manifest_data["display"], "standalone")
+        self.assertEqual(manifest_data["start_url"], "/")
+        self.assertGreaterEqual(len(manifest_data["icons"]), 3)
+
+        worker = self.client.get("/sw.js")
+        self.assertEqual(worker.status_code, 200)
+        self.assertEqual(worker.headers.get("Service-Worker-Allowed"), "/")
+        self.assertIn('addEventListener("fetch"', worker.get_data(as_text=True))
+
+        login_page = self.client.get("/login").get_data(as_text=True)
+        self.assertIn('rel="manifest"', login_page)
+        self.assertIn("apple-mobile-web-app-capable", login_page)
+        self.assertIn("/proto/js/pwa.js", login_page)
+
+        self.login()
+        home_page = self.client.get("/proto/home.html").get_data(as_text=True)
+        self.assertIn('rel="manifest"', home_page)
+        self.assertIn("apple-mobile-web-app-capable", home_page)
+        self.assertIn("/proto/js/pwa.js", home_page)
+
     def test_postcard_embedded_mode_and_reader_activity(self) -> None:
         self.login()
         embedded = self.client.get("/chats?embed=1")

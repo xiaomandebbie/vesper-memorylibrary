@@ -990,6 +990,40 @@ def home():
     return redirect(url_for("main.prototype_asset", filename="home.html"))
 
 
+@bp.route("/manifest.webmanifest")
+def pwa_manifest():
+    response = send_from_directory(
+        str(PROTOTYPE_DIR),
+        "manifest.webmanifest",
+        mimetype="application/manifest+json",
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@bp.route("/sw.js")
+def pwa_service_worker():
+    response = send_from_directory(
+        str(PROTOTYPE_DIR),
+        "sw.js",
+        mimetype="application/javascript",
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@bp.route("/favicon.ico")
+def favicon():
+    response = send_from_directory(
+        str(PROTOTYPE_DIR),
+        "assets/icons/favicon.ico",
+        mimetype="image/x-icon",
+    )
+    response.headers["Cache-Control"] = "public, max-age=604800"
+    return response
+
+
 @bp.route("/classic")
 @login_required
 def classic_home():

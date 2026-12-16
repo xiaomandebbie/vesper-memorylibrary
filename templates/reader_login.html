@@ -1,11 +1,19 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17130f">
+  <meta name="application-name" content="记忆图书馆">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="记忆图书馆">
   <meta name="robots" content="noindex, nofollow">
   <title>欢迎回来 · 记忆图书馆</title>
+  <link rel="manifest" href="/manifest.webmanifest?v=20261217a">
+  <link rel="apple-touch-icon" sizes="180x180" href="/proto/assets/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/proto/assets/icons/favicon-32.png">
   <link rel="stylesheet" href="{{ url_for('main.prototype_asset', filename='css/base.css') }}?v=20261215i">
   <link rel="stylesheet" href="{{ url_for('main.prototype_asset', filename='css/login.css') }}?v=20261215i">
   <style>
@@ -115,5 +123,6 @@
   <p class="login-footnote">记忆图书馆 · 仅限两位读者</p>
 
   <script src="{{ url_for('main.prototype_asset', filename='js/login.js') }}?v=20261215i"></script>
+  <script src="/proto/js/pwa.js?v=20261217a"></script>
 </body>
 </html>

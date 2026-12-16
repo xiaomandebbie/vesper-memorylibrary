@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "记忆图书馆",
+  "short_name": "记忆图书馆",
+  "description": "把聊天里散落的日子，一本一本放上书架。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone"],
+  "background_color": "#17130f",
+  "theme_color": "#17130f",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/proto/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/proto/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/proto/assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
