@@ -12,6 +12,8 @@ GitHub：<https://github.com/xiaomandebbie/vesper-memorylibrary>
 
 ![馆长日志](docs/screenshots/curator-log.jpg)
 
+![关键词网络](docs/screenshots/keyword-network.jpg)
+
 ## 功能
 
 - **3D 书架**：Three.js 皮革书架，桌面与手机尺寸自适应，支持拖动、书脊提示、打开书册和读者证。
@@ -22,6 +24,7 @@ GitHub：<https://github.com/xiaomandebbie/vesper-memorylibrary>
 - **定位原句**：从记忆跳到聊天原文，并定位到支撑这条记忆的消息上下文。
 - **倒计时**：纪念日、节日和自定义事件。
 - **记忆可视化**：聊天量、发言比例、按月分布、时段分布、消息类型等。
+- **关键词网络**：记忆可视化第二页，展示已审核记忆的标签共现网络；支持悬停详情、点击展开邻居和深度滑杆。关键词连接度也参与“心动书单”的每日推荐权重。
 - **馆长日志**：邀请、封存记录、阅览者记录、站点设置、称呼设置和可选的本机微信更新任务。
 - **可选 AI**：配置 SiliconFlow API 后启用记忆与聊天片段的语义向量；不配置时使用 SQLite 全文检索，基础功能仍然可用。
 - **开袋即食**：仓库自带可重复运行的合成演示数据生成脚本。
@@ -32,7 +35,7 @@ GitHub：<https://github.com/xiaomandebbie/vesper-memorylibrary>
 | --- | --- |
 | Web | Flask 3、Jinja、原生 HTML/CSS/JS |
 | 数据库 | SQLite、FTS5（trigram） |
-| 3D | Three.js 165（已本地打包） |
+| 3D / 图谱 | Three.js 165、d3-force 3（均已本地打包） |
 | 图像 | Pillow（可选封面生成） |
 | 生产 | Gunicorn，可接 Caddy / Nginx |
 | AI（可选） | SiliconFlow Embedding API |

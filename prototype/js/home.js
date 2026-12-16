@@ -4,6 +4,11 @@
   /* Shared sample data with float.js. */
   const PROFILES = window.MemoryLibraryData.PROFILES;
   const MEMORIES = window.MemoryLibraryData.MEMORIES;
+  const TAG_GRAPH = window.MemoryLibraryData.TAG_GRAPH || {
+    nodes: [],
+    edges: [],
+    topCount: 30
+  };
   const IS_ADMIN = Boolean(window.MemoryLibraryData.IS_ADMIN);
   const CURRENT_USER = window.MemoryLibraryData.CURRENT_USER || {};
   let COUNTDOWN_EVENTS = (window.MemoryLibraryData.COUNTDOWN || []).slice();
@@ -578,6 +583,7 @@
     if (type === "library") bindLibrary();
     else if (type === "countdown") bindCountdown();
     else if (type === "personal") bindPersonal();
+    else if (type === "visualization") bindVisualization();
   }
 
   function captureViewState() {
@@ -1650,6 +1656,43 @@
     );
   }
 
+  function vizGraphView() {
+    const topCount = Math.max(1, Math.min(
+      30,
+      Number(TAG_GRAPH.topCount) || 30
+    ));
+    return (
+      '<section class="viz-page viz-page--graph" data-viz-page="graph" hidden>' +
+        '<div class="viz-graph">' +
+          '<header class="viz-graph__head">' +
+            '<div>' +
+              '<p class="viz-cutoff">MEMORY KEYWORDS</p>' +
+              "<h3>关键词网络</h3>" +
+            "</div>" +
+            '<p class="viz-graph__caption">同一个记忆里的关键词互相连线。圆越大，出现越多；连线越粗，越常一起出现。</p>' +
+          "</header>" +
+          '<div class="viz-graph__controls">' +
+            '<label class="viz-depth">' +
+              "<span>展开深度 / DEPTH</span>" +
+              '<input id="vizDepth" type="range" min="1" max="4" value="4" aria-label="展开深度">' +
+              '<output id="vizDepthValue">4</output>' +
+            "</label>" +
+            '<p class="viz-graph__hint" id="vizGraphHint">悬停看详情 · 点击展开邻居 · 再次点击返回全局</p>' +
+          "</div>" +
+          '<p class="viz-graph__status" id="vizGraphStatus">TOP ' + topCount + " NODES</p>" +
+          '<div class="viz-graph__canvas" id="vizGraphCanvas">' +
+            '<canvas id="vizGraph" role="img" aria-label="记忆关键词交联网络图"></canvas>' +
+            '<div class="viz-graph__empty" id="vizGraphEmpty" hidden>还没有可交叉的关键词。给记忆添加几个标签，它们就会在这里连成网。</div>' +
+            '<div class="viz-graph__tooltip" id="vizGraphTip" hidden>' +
+              '<strong id="vizGraphTipTitle"></strong>' +
+              '<span id="vizGraphTipMeta"></span>' +
+            "</div>" +
+          "</div>" +
+        "</div>" +
+      "</section>"
+    );
+  }
+
   function visualizationView() {
     const stats = CHAT_STATS;
     const partnerShare = percent(stats.firstStartedByPartner, stats.sessions);
@@ -1671,7 +1714,7 @@
     const body =
       '<div class="viz-scene">' +
         '<div class="viz-book">' +
-          '<section class="viz-page viz-page--left">' +
+          '<section class="viz-page viz-page--left" data-viz-page="stats">' +
             '<p class="viz-cutoff">数据截止 ' + esc(stats.lastAt || "") + "</p>" +
             '<div class="viz-stats">' +
               '<div><strong>' + formatNumber(stats.total) + "</strong><span>条消息</span></div>" +
@@ -1705,7 +1748,7 @@
               '<div class="voice-legend"><span><i class="legend-owner"></i>读者甲</span><span><i class="legend-partner"></i>读者乙</span></div>' +
             "</div>" +
           "</section>" +
-          '<section class="viz-page viz-page--right">' +
+          '<section class="viz-page viz-page--right" data-viz-page="stats">' +
             '<p class="viz-range viz-range--page-title">' +
               esc((stats.firstAt || "").slice(0, 10)) + " — " + esc((stats.lastAt || "").slice(0, 10)) +
             "</p>" +
@@ -1721,10 +1764,473 @@
             "</div>" +
             '<p class="viz-note">这不是聊天的复述，只是把日常折成一些安静的折线。原始聊天不会出现在网站上。</p>' +
           "</section>" +
+          vizGraphView() +
         "</div>" +
-        '<p class="viz-foot">数据来自 ' + formatNumber(stats.total) + " 条聊天消息的聚合统计。</p>" +
+        '<nav class="viz-nav" aria-label="可视化翻页">' +
+          '<button class="viz-nav__arrow" type="button" data-viz-page-prev aria-label="上一页" disabled>←</button>' +
+          '<span class="viz-nav__meta">' +
+            '<span class="viz-nav__page" id="vizPageLabel">01 / 02</span>' +
+            '<span class="viz-nav__name" id="vizPageName">聊天统计</span>' +
+          "</span>" +
+          '<button class="viz-nav__arrow" type="button" data-viz-page-next aria-label="下一页：关键词网络">→</button>' +
+        "</nav>" +
+        '<p class="viz-foot" data-viz-foot="stats">数据来自 ' + formatNumber(stats.total) + " 条聊天消息的聚合统计。</p>" +
+        '<p class="viz-foot" data-viz-foot="graph" hidden>关键词来自已审核记忆的标签；连线表示它们共同出现在同一条记忆里。</p>' +
       "</div>";
     return viewShell("view--visualization", "03 / FIGURES", "记忆可视化", body, { frameClass: "view__frame--visualization" });
+  }
+
+  function bindVisualization() {
+    if (!viewLayer) return;
+    const view = viewLayer.querySelector(".view--visualization");
+    if (!view) return;
+    const book = view.querySelector(".viz-book");
+    const pages = Array.prototype.slice.call(view.querySelectorAll("[data-viz-page]"));
+    const foots = Array.prototype.slice.call(view.querySelectorAll("[data-viz-foot]"));
+    const prev = view.querySelector("[data-viz-page-prev]");
+    const next = view.querySelector("[data-viz-page-next]");
+    const pageLabel = view.querySelector("#vizPageLabel");
+    const pageName = view.querySelector("#vizPageName");
+    let page = "stats";
+    let graph = null;
+
+    function ensureGraph() {
+      if (graph) return graph;
+      graph = mountVisualizationGraph(view);
+      return graph;
+    }
+
+    function setPage(target, animate) {
+      page = target === "graph" ? "graph" : "stats";
+      pages.forEach(function (item) {
+        item.hidden = item.dataset.vizPage !== page;
+      });
+      book.classList.toggle("is-graph", page === "graph");
+      foots.forEach(function (item) {
+        item.hidden = item.dataset.vizFoot !== page;
+      });
+      if (pageLabel) pageLabel.textContent = page === "graph" ? "02 / 02" : "01 / 02";
+      if (pageName) pageName.textContent = page === "graph" ? "关键词网络" : "聊天统计";
+      if (prev) prev.disabled = page === "stats";
+      if (next) next.disabled = page === "graph";
+      if (animate) {
+        book.classList.remove("is-turning");
+        void book.offsetWidth;
+        book.classList.add("is-turning");
+        viewLayer.scrollTop = 0;
+        window.setTimeout(function () {
+          book.classList.remove("is-turning");
+        }, 540);
+      }
+      if (page === "graph") {
+        const network = ensureGraph();
+        if (network && network.render) network.render();
+      }
+    }
+
+    if (prev) prev.addEventListener("click", function () { setPage("stats", true); });
+    if (next) next.addEventListener("click", function () { setPage("graph", true); });
+    setPage("stats", false);
+  }
+
+  function mountVisualizationGraph(view) {
+    const canvas = view.querySelector("#vizGraph");
+    const stage = view.querySelector("#vizGraphCanvas");
+    const empty = view.querySelector("#vizGraphEmpty");
+    const depthInput = view.querySelector("#vizDepth");
+    const depthValue = view.querySelector("#vizDepthValue");
+    const hint = view.querySelector("#vizGraphHint");
+    const status = view.querySelector("#vizGraphStatus");
+    const tip = view.querySelector("#vizGraphTip");
+    const tipTitle = view.querySelector("#vizGraphTipTitle");
+    const tipMeta = view.querySelector("#vizGraphTipMeta");
+    if (!canvas || !stage || !tip) return { render: function () {} };
+
+    const sourceNodes = (TAG_GRAPH.nodes || []).map(function (node) {
+      return {
+        id: String(node.id || node.name || ""),
+        name: String(node.name || node.id || ""),
+        freq: Number(node.freq) || 0,
+        links: Number(node.links) || 0,
+        degree: Number(node.degree) || 0
+      };
+    }).filter(function (node) { return node.id; });
+    const sourceEdges = (TAG_GRAPH.edges || []).map(function (edge) {
+      return {
+        source: String(edge.source),
+        target: String(edge.target),
+        weight: Number(edge.weight) || 1
+      };
+    });
+    const topCount = Math.max(1, Math.min(30, Number(TAG_GRAPH.topCount) || 30));
+    const emptyState = !sourceNodes.length;
+    if (emptyState) {
+      if (empty) empty.hidden = false;
+      canvas.hidden = true;
+      if (status) status.textContent = "NO KEYWORDS";
+      return { render: function () {} };
+    }
+
+    const nodeById = new Map();
+    sourceNodes.forEach(function (node) { nodeById.set(node.id, node); });
+    const links = sourceEdges.filter(function (edge) {
+      return nodeById.has(edge.source) && nodeById.has(edge.target) && edge.source !== edge.target;
+    });
+    const adjacency = new Map();
+    nodeById.forEach(function (node) { adjacency.set(node.id, []); });
+    links.forEach(function (edge) {
+      adjacency.get(edge.source).push(edge.target);
+      adjacency.get(edge.target).push(edge.source);
+    });
+    const topNodes = sourceNodes.slice().sort(function (left, right) {
+      return (right.freq - left.freq) || (right.links - left.links) || left.name.localeCompare(right.name);
+    }).slice(0, topCount);
+
+    const context = canvas.getContext("2d");
+    let width = 0;
+    let height = 0;
+    let selectedId = null;
+    let depth = depthInput ? Math.max(1, Math.min(4, Number(depthInput.value) || 4)) : 4;
+    let visibleNodes = topNodes.slice();
+    let hoveredId = null;
+    let screenNodes = [];
+    let transform = { scale: 1, offsetX: 0, offsetY: 0 };
+    let lastPointer = { x: 0, y: 0 };
+
+    function radiusFor(node) {
+      const value = Math.max(1, Number(node.freq) || 1);
+      return Math.max(3.4, Math.min(11.5, 2.6 + Math.sqrt(value) * 0.72));
+    }
+
+    function initializeLayout() {
+      const d3lib = window.d3;
+      if (d3lib && typeof d3lib.forceSimulation === "function") {
+        const simulation = d3lib.forceSimulation(sourceNodes)
+          .force("link", d3lib.forceLink(links).id(function (node) { return node.id; })
+            .distance(function (link) {
+              return 34 + 24 / Math.sqrt(Math.max(1, Number(link.weight) || 1));
+            })
+            .strength(function (link) {
+              return Math.min(0.22, 0.025 + (Number(link.weight) || 1) * 0.012);
+            }))
+          .force("charge", d3lib.forceManyBody().strength(-26).distanceMax(360))
+          .force("center", d3lib.forceCenter(0, 0))
+          .force("x", d3lib.forceX(0).strength(0.035))
+          .force("y", d3lib.forceY(0).strength(0.035))
+          .alphaDecay(0.08)
+          .stop();
+        simulation.tick(80);
+      } else {
+        sourceNodes.forEach(function (node, index) {
+          const angle = index * 2.399963229728653;
+          const radius = Math.sqrt(index + 1) * 17;
+          node.x = Math.cos(angle) * radius;
+          node.y = Math.sin(angle) * radius;
+        });
+      }
+    }
+
+    initializeLayout();
+
+    function neighborhood(startId, limit) {
+      const seen = new Set([startId]);
+      let frontier = [startId];
+      for (let level = 0; level < limit; level += 1) {
+        const next = [];
+        frontier.forEach(function (id) {
+          (adjacency.get(id) || []).forEach(function (neighbor) {
+            if (seen.has(neighbor)) return;
+            seen.add(neighbor);
+            next.push(neighbor);
+          });
+        });
+        if (!next.length) break;
+        frontier = next;
+      }
+      return sourceNodes.filter(function (node) { return seen.has(node.id); });
+    }
+
+    function visibleEdges(ids) {
+      return links.filter(function (edge) {
+        const a = typeof edge.source === "object" ? edge.source.id : edge.source;
+        const b = typeof edge.target === "object" ? edge.target.id : edge.target;
+        return ids.has(a) && ids.has(b);
+      });
+    }
+
+    function refreshVisible() {
+      if (selectedId && nodeById.has(selectedId)) {
+        visibleNodes = neighborhood(selectedId, depth);
+      } else {
+        selectedId = null;
+        visibleNodes = topNodes.slice();
+      }
+      const ids = new Set(visibleNodes.map(function (node) { return node.id; }));
+      visibleNodes = visibleNodes.slice();
+      visibleEdgesCache = visibleEdges(ids);
+      updateStatus();
+    }
+
+    let visibleEdgesCache = [];
+
+    function updateStatus() {
+      if (status) {
+        if (selectedId) {
+          status.textContent =
+            "DEPTH " + depth + " · " + visibleNodes.length + " NODES · 点击焦点节点返回全局";
+        } else {
+          status.textContent =
+            "TOP " + Math.min(topCount, sourceNodes.length) +
+            " NODES · 悬停看详情 · 点击展开邻居";
+        }
+      }
+      if (hint) {
+        hint.textContent = "悬停看详情 · 点击展开邻居 · 再次点击返回全局";
+      }
+      canvas.setAttribute(
+        "aria-label",
+        "记忆关键词交联网络图，当前显示 " + visibleNodes.length + " 个关键词节点"
+      );
+    }
+
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      width = Math.max(260, Math.round(rect.width));
+      height = Math.max(280, Math.round(rect.height));
+      const ratio = Math.min(3, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function computeTransform(nodes) {
+      if (!nodes.length || !width || !height) {
+        transform = { scale: 1, offsetX: width / 2, offsetY: height / 2 };
+        return;
+      }
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      nodes.forEach(function (node) {
+        const x = Number(node.x) || 0;
+        const y = Number(node.y) || 0;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      });
+      const spanX = Math.max(1, maxX - minX);
+      const spanY = Math.max(1, maxY - minY);
+      const padding = Math.min(54, Math.max(24, Math.min(width, height) * 0.08));
+      const scale = Math.min(
+        3.2,
+        Math.max(0.06, Math.min((width - padding * 2) / spanX, (height - padding * 2) / spanY))
+      );
+      transform = {
+        scale: scale,
+        offsetX: width / 2 - ((minX + maxX) / 2) * scale,
+        offsetY: height / 2 - ((minY + maxY) / 2) * scale
+      };
+    }
+
+    function screenX(node) { return Number(node.x || 0) * transform.scale + transform.offsetX; }
+    function screenY(node) { return Number(node.y || 0) * transform.scale + transform.offsetY; }
+
+    function draw() {
+      resizeCanvas();
+      computeTransform(visibleNodes);
+      context.clearRect(0, 0, width, height);
+      const visibleIds = new Set(visibleNodes.map(function (node) { return node.id; }));
+
+      context.lineCap = "round";
+      visibleEdgesCache.forEach(function (edge) {
+        const left = typeof edge.source === "object" ? edge.source : nodeById.get(edge.source);
+        const right = typeof edge.target === "object" ? edge.target : nodeById.get(edge.target);
+        if (!left || !right) return;
+        const selectedEdge = selectedId && (left.id === selectedId || right.id === selectedId);
+        const weight = Math.max(1, Number(edge.weight) || 1);
+        context.beginPath();
+        context.moveTo(screenX(left), screenY(left));
+        context.lineTo(screenX(right), screenY(right));
+        context.strokeStyle = selectedEdge
+          ? "rgba(184, 135, 47, 0.5)"
+          : "rgba(72, 57, 36, " + Math.min(0.44, 0.12 + weight * 0.013).toFixed(3) + ")";
+        context.lineWidth = Math.min(2.4, 0.65 + weight * 0.065);
+        context.stroke();
+      });
+
+      screenNodes = visibleNodes.map(function (node) {
+        return { node: node, x: screenX(node), y: screenY(node), radius: radiusFor(node) };
+      });
+      screenNodes.forEach(function (entry) {
+        const node = entry.node;
+        const selected = node.id === selectedId;
+        const hovered = node.id === hoveredId;
+        const radius = entry.radius * (selected ? 1.25 : hovered ? 1.1 : 1);
+        if (selected) {
+          context.beginPath();
+          context.arc(entry.x, entry.y, radius + 6, 0, Math.PI * 2);
+          context.fillStyle = "rgba(196, 151, 59, 0.17)";
+          context.fill();
+        }
+        context.beginPath();
+        context.arc(entry.x, entry.y, radius, 0, Math.PI * 2);
+        context.fillStyle = selected ? "#c3973e" : hovered ? "#5d4932" : "#7b684e";
+        context.globalAlpha = selected ? 1 : 0.66 + Math.min(0.24, Math.sqrt(Math.max(1, node.freq)) / 42);
+        context.fill();
+        context.globalAlpha = 1;
+        if (selected || hovered) {
+          context.beginPath();
+          context.arc(entry.x, entry.y, radius, 0, Math.PI * 2);
+          context.strokeStyle = selected ? "rgba(255, 244, 217, 0.85)" : "rgba(48, 35, 21, 0.6)";
+          context.lineWidth = 1.2;
+          context.stroke();
+        }
+      });
+
+      if (selectedId) {
+        const selected = nodeById.get(selectedId);
+        if (selected && visibleIds.has(selectedId)) {
+          context.font = '600 13px "Huiwen Mincho", Georgia, serif';
+          context.fillStyle = "#5d3f20";
+          context.textAlign = "center";
+          context.fillText("#" + selected.name, screenX(selected), screenY(selected) - radiusFor(selected) - 9);
+        }
+      }
+    }
+
+    function clamp(value, low, high) {
+      return Math.max(low, Math.min(high, value));
+    }
+
+    function hideTip() {
+      tip.hidden = true;
+    }
+
+    function showTip(node, x, y) {
+      tipTitle.textContent = "#" + node.name;
+      tipMeta.textContent =
+        "#tag · freq " + formatNumber(node.freq) +
+        " · 关联 " + formatNumber(node.links) + " 个";
+      tip.hidden = false;
+      const pad = 10;
+      const tipWidth = tip.offsetWidth || 190;
+      const tipHeight = tip.offsetHeight || 64;
+      tip.style.left = clamp(x + 14, pad, width - tipWidth - pad) + "px";
+      tip.style.top = clamp(y + 14, pad, height - tipHeight - pad) + "px";
+    }
+
+    function nodeAt(x, y) {
+      let found = null;
+      let best = Infinity;
+      screenNodes.forEach(function (entry) {
+        const dx = entry.x - x;
+        const dy = entry.y - y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const limit = entry.radius + 7;
+        if (distance <= limit && distance < best) {
+          found = entry.node;
+          best = distance;
+        }
+      });
+      return found;
+    }
+
+    function pointerPosition(event) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    }
+
+    function selectNode(node) {
+      if (node && selectedId === node.id) {
+        selectedId = null;
+      } else if (node) {
+        selectedId = node.id;
+      } else {
+        selectedId = null;
+      }
+      refreshVisible();
+      draw();
+      if (selectedId && node) {
+        showTip(node, lastPointer.x, lastPointer.y);
+      } else {
+        hideTip();
+      }
+    }
+
+    function resetView() {
+      const current = nodeById.get(selectedId);
+      selectedId = null;
+      refreshVisible();
+      draw();
+      hideTip();
+      return current;
+    }
+
+    canvas.addEventListener("pointermove", function (event) {
+      const point = pointerPosition(event);
+      lastPointer = point;
+      const node = nodeAt(point.x, point.y);
+      if (node) {
+        if (hoveredId !== node.id) {
+          hoveredId = node.id;
+          draw();
+        }
+        showTip(node, point.x, point.y);
+        canvas.style.cursor = "pointer";
+      } else {
+        if (hoveredId !== null) {
+          hoveredId = null;
+          draw();
+        }
+        hideTip();
+        canvas.style.cursor = "default";
+      }
+    });
+
+    canvas.addEventListener("pointerleave", function () {
+      hoveredId = null;
+      hideTip();
+      draw();
+    });
+
+    canvas.addEventListener("click", function (event) {
+      const point = pointerPosition(event);
+      lastPointer = point;
+      const node = nodeAt(point.x, point.y);
+      if (!node) {
+        resetView();
+        return;
+      }
+      selectNode(node);
+    });
+
+    if (depthInput) {
+      depthInput.addEventListener("input", function () {
+        depth = Math.max(1, Math.min(4, Number(depthInput.value) || 4));
+        if (depthValue) depthValue.textContent = String(depth);
+        if (selectedId) {
+          refreshVisible();
+          draw();
+        } else {
+          updateStatus();
+        }
+      });
+    }
+
+    if (depthValue) depthValue.textContent = String(depth);
+    refreshVisible();
+
+    return {
+      render: function () {
+        refreshVisible();
+        draw();
+      },
+      reset: function () {
+        resetView();
+      }
+    };
   }
 
   /* --------------------------------------------------------------------

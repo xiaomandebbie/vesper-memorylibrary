@@ -22,6 +22,9 @@ Browser
 - daily surfacing picks
 - reader profiles
 - countdown events and visualization stats
+- `TAG_GRAPH`: keyword/tag co-occurrence nodes and edges for the second visualization page
+
+The daily heart list uses a connection-aware weighted pick: each memory's human-set weight is multiplied by a normalized value derived from the mean co-occurrence strength of its tags. The graph is rebuilt from the current approved memories on every payload build, so new keywords enter the network automatically.
 
 `chat_search.py` reads the separate `chat.db`, provides FTS5 keyword retrieval and optional semantic ranking with cached embeddings. `chat_stats.py` also reads `chat.db` only, and writes the small visualization payload.
 

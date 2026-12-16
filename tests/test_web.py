@@ -17,6 +17,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE_DIR))
 
 from app import create_app, get_db, now_iso  # noqa: E402
+from prototype_data import _apply_tag_link_scores, _build_tag_graph  # noqa: E402
 
 
 LOCAL_TZ = timezone(timedelta(hours=8))
@@ -196,6 +197,36 @@ class AppSmokeTests(unittest.TestCase):
         self.assertEqual(memory["tags"], ["真实"])
         self.assertEqual(memory["date"], "2026.02.01")
         self.assertEqual(len(payload["SURFACING"]["heart"]["entries"]), 1)
+        self.assertIn("TAG_GRAPH", payload)
+        self.assertEqual(len(payload["TAG_GRAPH"]["nodes"]), 1)
+
+    def test_tag_graph_and_heart_connection_weights(self) -> None:
+        records = [
+            {"id": 1, "key": "m1", "iso": "2026-01-01", "display_date": "2026.01.01",
+             "title": "甲", "weight": 5, "tags": ["关心", "约定"]},
+            {"id": 2, "key": "m2", "iso": "2026-01-02", "display_date": "2026.01.02",
+             "title": "乙", "weight": 3, "tags": ["关心", "约定"]},
+            {"id": 3, "key": "m3", "iso": "2026-01-03", "display_date": "2026.01.03",
+             "title": "丙", "weight": 3, "tags": ["约定", "旅行"]},
+            {"id": 4, "key": "m4", "iso": "2026-01-04", "display_date": "2026.01.04",
+             "title": "丁", "weight": 5, "tags": ["旅行"]},
+        ]
+        graph = _build_tag_graph(records)
+        nodes = {node["id"]: node for node in graph["nodes"]}
+        edges = {
+            frozenset((edge["source"], edge["target"])): edge["weight"]
+            for edge in graph["edges"]
+        }
+        self.assertEqual(set(nodes), {"关心", "约定", "旅行"})
+        self.assertEqual(nodes["关心"]["freq"], 2)
+        self.assertEqual(nodes["约定"]["freq"], 3)
+        self.assertEqual(nodes["约定"]["links"], 3)
+        self.assertEqual(edges[frozenset(("关心", "约定"))], 2)
+        self.assertEqual(edges[frozenset(("约定", "旅行"))], 1)
+
+        _apply_tag_link_scores(records, graph)
+        self.assertGreater(records[0]["pick_weight"], records[3]["pick_weight"])
+        self.assertEqual(records[0]["connection"], 1.0)
 
     def test_login_page_uses_prototype_design_and_reports_errors(self) -> None:
         self.client.post("/logout")

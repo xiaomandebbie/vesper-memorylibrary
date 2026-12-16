@@ -6,6 +6,7 @@ import random
 import re
 import sqlite3
 import calendar
+from collections import Counter, defaultdict
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,10 @@ from typing import Any
 LOCAL_TZ = timezone(timedelta(hours=8))
 SHELF_STYLES_FILE = Path(__file__).with_name("shelf_book_styles.json")
 CHAT_STATS_FILE = Path(__file__).with_name("data") / "chat_stats.json"
+SURFACING_SNAPSHOT_VERSION = 2
+TAG_GRAPH_MIN_FREQUENCY = 2
+TAG_GRAPH_FALLBACK_MIN_FREQUENCY = 1
+TAG_GRAPH_TOP_COUNT = 30
 
 
 def _shelf_styles() -> list[dict[str, Any]]:
@@ -30,6 +35,81 @@ def _chat_stats() -> dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return value if isinstance(value, dict) else {}
+
+
+def _build_tag_graph(records: list[dict]) -> dict[str, Any]:
+    """Build the keyword co-occurrence graph used by the memory network view."""
+    frequencies: Counter[str] = Counter()
+    for record in records:
+        for tag in set(record.get("tags") or []):
+            frequencies[str(tag)] += 1
+    common_count = sum(1 for count in frequencies.values() if count >= TAG_GRAPH_MIN_FREQUENCY)
+    minimum = (
+        TAG_GRAPH_MIN_FREQUENCY
+        if common_count >= 20
+        else TAG_GRAPH_FALLBACK_MIN_FREQUENCY
+    )
+    kept = {tag for tag, count in frequencies.items() if count >= minimum}
+
+    edge_counts: Counter[tuple[str, str]] = Counter()
+    for record in records:
+        tags = sorted({str(tag) for tag in (record.get("tags") or []) if str(tag) in kept})
+        for index, left in enumerate(tags):
+            for right in tags[index + 1 :]:
+                edge_counts[(left, right)] += 1
+
+    links: defaultdict[str, int] = defaultdict(int)
+    degree: defaultdict[str, int] = defaultdict(int)
+    for (left, right), weight in edge_counts.items():
+        links[left] += weight
+        links[right] += weight
+        degree[left] += 1
+        degree[right] += 1
+
+    nodes = [
+        {
+            "id": tag,
+            "name": tag,
+            "freq": int(frequencies[tag]),
+            "links": int(links.get(tag, 0)),
+            "degree": int(degree.get(tag, 0)),
+        }
+        for tag in kept
+    ]
+    nodes.sort(key=lambda node: (-node["freq"], -node["links"], node["name"]))
+    edges = [
+        {"source": left, "target": right, "weight": int(weight)}
+        for (left, right), weight in edge_counts.items()
+    ]
+    edges.sort(key=lambda edge: (-edge["weight"], edge["source"], edge["target"]))
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "topCount": TAG_GRAPH_TOP_COUNT,
+        "minFrequency": minimum,
+        "tagCount": len(frequencies),
+    }
+
+
+def _apply_tag_link_scores(records: list[dict], graph: dict[str, Any]) -> None:
+    """Attach the network-aware weight used by the daily heart list."""
+    node_links = {node["id"]: float(node.get("links", 0)) for node in graph["nodes"]}
+    scores: list[float] = []
+    for record in records:
+        values = [
+            node_links[str(tag)]
+            for tag in (record.get("tags") or [])
+            if str(tag) in node_links
+        ]
+        scores.append(sum(values) / len(values) if values else 0.0)
+    strongest = max(scores) if scores else 0.0
+    for record, score in zip(records, scores):
+        connection = (score / strongest) if strongest else 0.0
+        record["link_score"] = score
+        record["connection"] = connection
+        record["pick_weight"] = (
+            max(float(record.get("weight") or 0), 0.5) * (1.0 + connection)
+        )
 
 # The reader-facing identities are part of the visual language; the memories
 # themselves are always loaded from the real library.
@@ -308,7 +388,10 @@ def _daily_pick(
     chosen: list[dict] = []
     while available and len(chosen) < count:
         if weighted:
-            weights = [max(float(record["weight"] or 0), 0.5) for record in available]
+            weights = [
+                max(float(record.get("pick_weight", record["weight"]) or 0), 0.5)
+                for record in available
+            ]
             record = rng.choices(available, weights=weights, k=1)[0]
         else:
             record = rng.choice(available)
@@ -331,6 +414,8 @@ def _load_surfacing_snapshot(
     try:
         payload = json.loads(row[0])
         if not isinstance(payload, dict):
+            return None
+        if payload.get("version") != SURFACING_SNAPSHOT_VERSION:
             return None
         surfacing = payload.get("surfacing")
         books = payload.get("books")
@@ -355,7 +440,14 @@ def _save_surfacing_snapshot(
             """,
             (
                 pick_date,
-                json.dumps({"surfacing": surfacing, "books": books}, ensure_ascii=False),
+                json.dumps(
+                    {
+                        "version": SURFACING_SNAPSHOT_VERSION,
+                        "surfacing": surfacing,
+                        "books": books,
+                    },
+                    ensure_ascii=False,
+                ),
                 datetime.now(LOCAL_TZ).isoformat(timespec="seconds"),
             ),
         )
@@ -505,10 +597,10 @@ def _surfacing(records: list[dict], today: date) -> tuple[dict, dict]:
             "en": "HEART LIST",
             "char": "心",
             "theme": "clay",
-            "hint": "按权重挑出的心动记忆",
-            "aria": "心动书单，按权重挑出记忆",
+            "hint": "按权重与关键词连接度挑出的心动记忆",
+            "aria": "心动书单，按权重与关键词连接度挑出记忆",
             "entries": heart_memories,
-            "footNote": "按权重挑出的三段记忆。",
+            "footNote": "按权重与关键词连接度挑出的三段记忆。",
         },
         "hidden": {
             "id": "hidden",
@@ -554,7 +646,7 @@ def _surfacing(records: list[dict], today: date) -> tuple[dict, dict]:
         "heart": {
             "title": "心动书单",
             "year": year_label,
-            "description": "按权重挑出的三段记忆。那些被反复想起的日子，会在这里排成一张小小的记忆网格。",
+            "description": "按权重与关键词连接度挑出的三段记忆。那些被反复想起的日子，会在这里排成一张小小的记忆网格。",
             "steps": [
                 step(
                     r,
@@ -562,7 +654,7 @@ def _surfacing(records: list[dict], today: date) -> tuple[dict, dict]:
                 )
                 for r in heart_entries
             ],
-            "prompt": "按权重挑出的三段记忆。",
+            "prompt": "按权重与关键词连接度挑出的三段记忆。",
         },
         "hidden": {
             "title": "小众独家",
@@ -656,6 +748,8 @@ def build_prototype_payload(db: sqlite3.Connection, today: date | None = None) -
                 "tags": memory["tags"],
             }
         )
+    tag_graph = _build_tag_graph(records)
+    _apply_tag_link_scores(records, tag_graph)
     snapshot = _load_surfacing_snapshot(db, today.isoformat())
     if snapshot:
         surfacing, books = snapshot
@@ -669,6 +763,7 @@ def build_prototype_payload(db: sqlite3.Connection, today: date | None = None) -
         "COUNTDOWN": countdown_events,
         "CHAT_STATS": _chat_stats(),
         "MEMORIES": memories,
+        "TAG_GRAPH": tag_graph,
         "SURFACING": surfacing,
         "BOOKS": books,
         "REAL": True,
