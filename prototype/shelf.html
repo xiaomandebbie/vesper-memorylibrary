@@ -3687,6 +3687,7 @@ const ray = new THREE.Raycaster();
 const ptr = new THREE.Vector2(-9,-9);
 let hoverIdx=-1, openIdx=-1, pointerOnStage=false;
 let activePointerType="mouse", downBookIdx=-1;
+let touchHoverIdx=-1;
 /* the eye drifts around the bay with the pointer, and a volume in the hand can
    be turned in it */
 let orbTX=0, orbTY=0, orbX=0, orbY=0;
@@ -3898,6 +3899,9 @@ function updateReaderCard(){
 function openBook(i){
   const b=BOOKS[i];
   openIdx=i;
+  touchHoverIdx=-1;
+  hoverIdx=-1;
+  canvas.classList.remove("pick");
   spinTY = spinTX = spinY = spinX = 0;
   coverWant = 0;
   upgradeBook(i);
@@ -3980,9 +3984,13 @@ function paintStep(){
 }
 
 canvas.addEventListener('pointerenter', ()=>{ pointerOnStage=true; });
-canvas.addEventListener('pointerleave', ()=>{ pointerOnStage=false; ptr.set(-9,-9); });
+canvas.addEventListener('pointerleave', e=>{
+  if(activePointerType === "touch" && touchHoverIdx >= 0) return;
+  pointerOnStage=false; ptr.set(-9,-9);
+});
 let lastX=0, lastY=0;
 canvas.addEventListener('pointermove', e=>{
+  if(e.pointerType && e.pointerType !== "touch" && touchHoverIdx >= 0) touchHoverIdx=-1;
   ptr.x = (e.clientX/innerWidth)*2 - 1;
   ptr.y = -(e.clientY/innerHeight)*2 + 1;
   orbTX = ptr.x; orbTY = ptr.y;
@@ -4028,6 +4036,7 @@ canvas.addEventListener('pointerdown', e=>{
   orbTX = ptr.x; orbTY = ptr.y;
   pointerOnStage = true;
   activePointerType = e.pointerType || "mouse";
+  if(activePointerType !== "touch") touchHoverIdx=-1;
   ray.setFromCamera(ptr, camera);
   const downHits = ray.intersectObjects(stack.children, true);
   downBookIdx = downHits.length ? (downHits[0].object.userData.bi ?? -1) : -1;
@@ -4042,6 +4051,10 @@ function endDrag(e){
   if(coverDragging){ endCoverDrag(); moved = 99; }
   canvas.classList.remove('dragging');
   try{ canvas.releasePointerCapture(downId); }catch(err){}
+  if(e && typeof e.clientX === "number" && typeof e.clientY === "number"){
+    ptr.x = (e.clientX/innerWidth)*2 - 1;
+    ptr.y = -(e.clientY/innerHeight)*2 + 1;
+  }
   const tapSlop = activePointerType === "touch" ? 18 : 7;
   if(moved < tapSlop){
     if(openIdx >= 0){
@@ -4057,10 +4070,33 @@ function endDrag(e){
       const hits = ray.intersectObjects(stack.children, true);
       const tapIdx = downBookIdx >= 0 ? downBookIdx
         : (hits.length ? (hits[0].object.userData.bi ?? -1) : -1);
-      const targetIdx = tapIdx >= 0 ? tapIdx : hoverIdx;
+      const isTouch = activePointerType === "touch";
+      const targetIdx = isTouch ? tapIdx : (tapIdx >= 0 ? tapIdx : hoverIdx);
+      if(isTouch && targetIdx >= 0 && BOOKS[targetIdx] && !BOOKS[targetIdx].decor &&
+         BOOKS[targetIdx].target === "memory"){
+        if(touchHoverIdx !== targetIdx){
+          touchHoverIdx = targetIdx;
+          hoverIdx = targetIdx;
+          pointerOnStage = true;
+          canvas.classList.add("pick");
+          scheduleUpgrade(targetIdx);
+          return;
+        }
+        touchHoverIdx = -1;
+        hoverIdx = -1;
+        canvas.classList.remove("pick");
+      } else if(isTouch){
+        touchHoverIdx = -1;
+        hoverIdx = -1;
+        canvas.classList.remove("pick");
+      }
       if(targetIdx >= 0 && BOOKS[targetIdx] && !BOOKS[targetIdx].decor &&
          !shelfActivate(targetIdx)) openBook(targetIdx);
     }
+  } else if(activePointerType === "touch" && touchHoverIdx >= 0){
+    touchHoverIdx = -1;
+    hoverIdx = -1;
+    canvas.classList.remove("pick");
   }
 }
 canvas.addEventListener('pointerup', endDrag);
@@ -4208,7 +4244,10 @@ function loop(t){
   detailKey.intensity  = openAmt*1.02*PI;
   detailFill.intensity = openAmt*0.24*PI;
 
-  if(openIdx < 0 && pointerOnStage && !dragging){
+  if(openIdx < 0 && touchHoverIdx >= 0 && !dragging){
+    hoverIdx = touchHoverIdx;
+    canvas.classList.add('pick');
+  } else if(openIdx < 0 && pointerOnStage && !dragging){
     ray.setFromCamera(ptr, camera);
     const hits = ray.intersectObjects(stack.children, true);
     const hi = hits.length ? (hits[0].object.userData.bi ?? -1) : -1;
@@ -4216,7 +4255,7 @@ function loop(t){
     hoverIdx = hi;
     canvas.classList.toggle('pick', hi>=0);
   } else if(dragging || openIdx>=0){
-    hoverIdx = openIdx>=0 ? -1 : hoverIdx;
+    hoverIdx = openIdx>=0 ? -1 : (touchHoverIdx>=0 ? touchHoverIdx : hoverIdx);
   }
 
   /* --- the pointer's own light --- */
