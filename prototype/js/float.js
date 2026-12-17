@@ -6,6 +6,10 @@
   const IS_ADMIN = Boolean(window.MemoryLibraryData.IS_ADMIN);
   const CSRF_TOKEN = window.MemoryLibraryData.CSRF_TOKEN || "";
   const CURRENT_USER = window.MemoryLibraryData.CURRENT_USER || {};
+  const TOUCH_HOVER_SELECTOR = ".book-card, #detailSteps [data-memory-id], #readerBookContent .reader-note[data-memory-id]";
+  let touchHoverTarget = null;
+  let touchTargetStart = null;
+  let suppressClickUntil = 0;
 
   function currentProfileId() {
     const found = Object.keys(PROFILES).find(function (key) {
@@ -951,9 +955,25 @@
     card.addEventListener("pointerenter", function () {
       card.dataset.hovered = "true";
     });
-    card.addEventListener("pointerleave", function () {
+    card.addEventListener("pointerleave", function (event) {
+      if (event.pointerType === "touch" && touchHoverTarget === card) return;
       card.dataset.hovered = "false";
     });
+  }
+
+  function applyTouchHover(target) {
+    if (target.classList.contains("book-card")) target.dataset.hovered = "true";
+    else target.classList.add("is-touch-hover");
+    touchHoverTarget = target;
+  }
+
+  function clearTouchHover() {
+    if (!touchHoverTarget) return;
+    if (touchHoverTarget.classList.contains("book-card")) {
+      touchHoverTarget.dataset.hovered = "false";
+    }
+    touchHoverTarget.classList.remove("is-touch-hover");
+    touchHoverTarget = null;
   }
 
   /* Set up the relevant gallery. */
@@ -972,6 +992,60 @@
   }
 
   cards.forEach(bindCard);
+
+  document.addEventListener("pointerdown", function (event) {
+    if (event.pointerType === "touch") {
+      const target = event.target.closest ? event.target.closest(TOUCH_HOVER_SELECTOR) : null;
+      if (!target) {
+        clearTouchHover();
+        suppressClickUntil = 0;
+        touchTargetStart = null;
+        return;
+      }
+      touchTargetStart = { target: target, x: event.clientX, y: event.clientY };
+      return;
+    }
+    clearTouchHover();
+    suppressClickUntil = 0;
+    touchTargetStart = null;
+  }, true);
+
+  document.addEventListener("pointerup", function (event) {
+    if (event.pointerType !== "touch") return;
+    const start = touchTargetStart;
+    touchTargetStart = null;
+    if (!start) return;
+    const distance = Math.abs(event.clientX - start.x) + Math.abs(event.clientY - start.y);
+    if (distance > 18) {
+      clearTouchHover();
+      suppressClickUntil = Date.now() + 700;
+      return;
+    }
+    const target = event.target.closest ? event.target.closest(TOUCH_HOVER_SELECTOR) : null;
+    if (target !== start.target) return;
+    if (touchHoverTarget === start.target) {
+      clearTouchHover();
+      suppressClickUntil = 0;
+      start.target.click();
+      suppressClickUntil = Date.now() + 900;
+    } else {
+      clearTouchHover();
+      applyTouchHover(start.target);
+      suppressClickUntil = Date.now() + 900;
+    }
+  }, true);
+
+  document.addEventListener("pointercancel", function (event) {
+    if (event.pointerType !== "touch") return;
+    touchTargetStart = null;
+  }, true);
+
+  document.addEventListener("click", function (event) {
+    if (Date.now() < suppressClickUntil) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
 
   window.addEventListener("pointermove", function (event) {
     if (event.pointerType === "touch") return;

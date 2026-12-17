@@ -189,6 +189,11 @@ html.memory-entry #categoryGallery {
   outline: none;
 }
 
+.doc-steps li.is-clickable.is-touch-hover {
+  background: rgba(231, 211, 176, 0.06);
+  outline: none;
+}
+
 .memory-meta {
   display: flex;
   flex-wrap: wrap;
@@ -591,6 +596,10 @@ body.reader-open {
 
 .reader-note.is-clickable:hover .reader-note__text,
 .reader-note.is-clickable:focus-visible .reader-note__text {
+  color: #6d3528;
+}
+
+.reader-note.is-clickable.is-touch-hover .reader-note__text {
   color: #6d3528;
 }
 
