@@ -184,11 +184,27 @@ def run_remote_pipeline(has_changes: bool, force_extract: bool) -> int:
         args += ["--incoming-chat-db", "data/chat.db.incoming"]
     if force_extract:
         args.append("--force-extract")
-    command = (
-        f"cd {REMOTE_DIR} && runuser -u memory -- "
-        f".venv/bin/python {' '.join(args)}"
-    )
-    return remote_command(command, check=False)
+    command = [
+        "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-p",
+        SSH_PORT,
+        SSH_HOST,
+        (
+            f"cd {REMOTE_DIR} && runuser -u memory -- "
+            f".venv/bin/python {' '.join(args)}"
+        ),
+    ]
+    print("+ " + " ".join(command), flush=True)
+    kwargs = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT, "text": True,
+              "encoding": "utf-8", "errors": "replace"}
+    if os.name == "nt":
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    result = subprocess.run(command, **kwargs)
+    if result.stdout:
+        print(result.stdout, end="", flush=True)
+    return result.returncode
 
 
 def main(argv: list[str] | None = None) -> int:

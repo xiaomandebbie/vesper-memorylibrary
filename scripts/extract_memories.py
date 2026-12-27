@@ -11,6 +11,7 @@ import argparse
 import concurrent.futures
 import json
 import os
+import random
 import re
 import sqlite3
 import sys
@@ -169,20 +170,34 @@ def call_model(
         },
         method="POST",
     )
-    for attempt in range(4):
+    for attempt in range(5):
         try:
             with urllib.request.urlopen(req, timeout=180) as response:
                 data = json.loads(response.read().decode("utf-8"))
             content = data["choices"][0]["message"].get("content") or ""
             return content, data
         except urllib.error.HTTPError as exc:
-            if exc.code not in {429, 500, 502, 503, 504} or attempt == 3:
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == 4:
                 raise
-            time.sleep(2.0 * (attempt + 1))
+            retry_after = None
+            if exc.headers:
+                try:
+                    retry_after = float(exc.headers.get("Retry-After", ""))
+                except (TypeError, ValueError):
+                    retry_after = None
+            if exc.code == 429:
+                delay = 70.0
+                if retry_after is not None:
+                    delay = max(delay, min(300.0, retry_after))
+            else:
+                delay = min(60.0, 4.0 * (2 ** attempt))
+                if retry_after is not None:
+                    delay = max(delay, min(180.0, retry_after))
+            time.sleep(delay + random.uniform(0, 1.0))
         except (urllib.error.URLError, TimeoutError):
-            if attempt == 3:
+            if attempt == 4:
                 raise
-            time.sleep(2.0 * (attempt + 1))
+            time.sleep(min(60.0, 4.0 * (2 ** attempt)) + random.uniform(0, 1.0))
     raise RuntimeError("unreachable")
 
 
@@ -337,6 +352,10 @@ def extract_day(
         output_path.write_text(
             json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        try:
+            (output_dir / f"{day}.error.json").unlink()
+        except FileNotFoundError:
+            pass
         return day, len(candidates), "ok"
     except Exception as exc:
         error_path = output_dir / f"{day}.error.json"
@@ -356,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chat-db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--start", default="")
     parser.add_argument("--end", default="")
