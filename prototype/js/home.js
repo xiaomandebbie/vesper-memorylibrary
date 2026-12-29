@@ -9,6 +9,9 @@
     edges: [],
     topCount: 30
   };
+  const VIZ_FOCUS_LAYER_LIMIT = 8;
+  const VIZ_FOCUS_EDGE_LIMIT = 2;
+  const VIZ_FOCUS_RING_GAP = 96;
   const IS_ADMIN = Boolean(window.MemoryLibraryData.IS_ADMIN);
   const CURRENT_USER = window.MemoryLibraryData.CURRENT_USER || {};
   let COUNTDOWN_EVENTS = (window.MemoryLibraryData.COUNTDOWN || []).slice();
@@ -1697,7 +1700,7 @@
               '<p class="viz-cutoff">MEMORY KEYWORDS</p>' +
               "<h3>关键词网络</h3>" +
             "</div>" +
-            '<p class="viz-graph__caption">同一个记忆里的关键词互相连线。圆越大，出现越多；连线越粗，越常一起出现。</p>' +
+            '<p class="viz-graph__caption">同一个记忆里的关键词互相连线。圆越大，出现越多；连线越粗，越常一起出现。聚焦时每层只保留最强关联的关键词。</p>' +
           "</header>" +
           '<div class="viz-graph__controls">' +
             '<label class="viz-depth">' +
@@ -1904,11 +1907,12 @@
     const links = sourceEdges.filter(function (edge) {
       return nodeById.has(edge.source) && nodeById.has(edge.target) && edge.source !== edge.target;
     });
-    const adjacency = new Map();
-    nodeById.forEach(function (node) { adjacency.set(node.id, []); });
+    const weightedAdjacency = new Map();
+    nodeById.forEach(function (node) { weightedAdjacency.set(node.id, new Map()); });
     links.forEach(function (edge) {
-      adjacency.get(edge.source).push(edge.target);
-      adjacency.get(edge.target).push(edge.source);
+      const weight = Number(edge.weight) || 1;
+      weightedAdjacency.get(edge.source).set(edge.target, weight);
+      weightedAdjacency.get(edge.target).set(edge.source, weight);
     });
     const topNodes = sourceNodes.slice().sort(function (left, right) {
       return (right.freq - left.freq) || (right.links - left.links) || left.name.localeCompare(right.name);
@@ -1920,6 +1924,8 @@
     let selectedId = null;
     let depth = depthInput ? Math.max(1, Math.min(4, Number(depthInput.value) || 4)) : 4;
     let visibleNodes = topNodes.slice();
+    let focusLayers = [];
+    let focusLayout = new Map();
     let hoveredId = null;
     let screenNodes = [];
     let visibleEdgesCache = [];
@@ -2013,22 +2019,71 @@
 
     initializeLayout();
 
-    function neighborhood(startId, limit) {
-      const seen = new Set([startId]);
-      let frontier = [startId];
+    function edgeKey(left, right) {
+      return left < right ? left + "\u0000" + right : right + "\u0000" + left;
+    }
+
+    function focusNeighborhood(startId, limit) {
+      const layers = [[startId]];
+      const selected = new Set([startId]);
+      const parentEdges = new Set();
       for (let level = 0; level < limit; level += 1) {
-        const next = [];
-        frontier.forEach(function (id) {
-          (adjacency.get(id) || []).forEach(function (neighbor) {
-            if (seen.has(neighbor)) return;
-            seen.add(neighbor);
-            next.push(neighbor);
+        const scores = new Map();
+        const bestParent = new Map();
+        layers[level].forEach(function (parentId) {
+          const neighbors = weightedAdjacency.get(parentId);
+          if (!neighbors) return;
+          neighbors.forEach(function (weight, neighborId) {
+            if (selected.has(neighborId)) return;
+            scores.set(neighborId, (scores.get(neighborId) || 0) + weight);
+            const previous = bestParent.get(neighborId);
+            if (!previous || weight > previous.weight) {
+              bestParent.set(neighborId, { id: parentId, weight: weight });
+            }
           });
         });
-        if (!next.length) break;
-        frontier = next;
+        if (!scores.size) break;
+        const ranked = Array.from(scores.keys()).sort(function (left, right) {
+          const leftNode = nodeById.get(left) || {};
+          const rightNode = nodeById.get(right) || {};
+          return (scores.get(right) - scores.get(left)) ||
+            ((Number(rightNode.freq) || 0) - (Number(leftNode.freq) || 0)) ||
+            ((Number(rightNode.links) || 0) - (Number(leftNode.links) || 0)) ||
+            left.localeCompare(right);
+        });
+        const chosen = ranked.slice(0, VIZ_FOCUS_LAYER_LIMIT);
+        if (!chosen.length) break;
+        chosen.forEach(function (id) {
+          selected.add(id);
+          const parent = bestParent.get(id);
+          if (parent) parentEdges.add(edgeKey(parent.id, id));
+        });
+        layers.push(chosen);
       }
-      return sourceNodes.filter(function (node) { return seen.has(node.id); });
+      return { layers: layers, parentEdges: parentEdges };
+    }
+
+    function focusEdges(ids, parentEdges) {
+      const chosen = new Map();
+      const incident = new Map();
+      ids.forEach(function (id) { incident.set(id, []); });
+      links.forEach(function (edge) {
+        const left = typeof edge.source === "object" ? edge.source.id : edge.source;
+        const right = typeof edge.target === "object" ? edge.target.id : edge.target;
+        if (left === right || !ids.has(left) || !ids.has(right)) return;
+        const key = edgeKey(left, right);
+        if (parentEdges.has(key)) chosen.set(key, edge);
+        const weight = Number(edge.weight) || 1;
+        incident.get(left).push({ edge: edge, weight: weight, other: right });
+        incident.get(right).push({ edge: edge, weight: weight, other: left });
+      });
+      incident.forEach(function (items, id) {
+        items.sort(function (left, right) { return right.weight - left.weight; });
+        items.slice(0, VIZ_FOCUS_EDGE_LIMIT).forEach(function (item) {
+          chosen.set(edgeKey(id, item.other), item.edge);
+        });
+      });
+      return Array.from(chosen.values());
     }
 
     function visibleEdges(ids) {
@@ -2041,14 +2096,41 @@
 
     function refreshVisible() {
       if (selectedId && nodeById.has(selectedId)) {
-        visibleNodes = neighborhood(selectedId, depth);
+        const focus = focusNeighborhood(selectedId, depth);
+        focusLayers = focus.layers;
+        focusLayout = new Map();
+        focusLayers.forEach(function (layer, level) {
+          if (!layer.length) return;
+          if (level === 0) {
+            focusLayout.set(layer[0], { x: 0, y: 0 });
+            return;
+          }
+          const phase = -Math.PI / 2 + (level - 1) * 0.38;
+          const radius = VIZ_FOCUS_RING_GAP * level;
+          layer.forEach(function (id, index) {
+            const angle = phase + (index / layer.length) * Math.PI * 2;
+            focusLayout.set(id, {
+              x: Math.cos(angle) * radius,
+              y: Math.sin(angle) * radius
+            });
+          });
+        });
+        visibleNodes = [];
+        focusLayers.forEach(function (layer) {
+          layer.forEach(function (id) {
+            const node = nodeById.get(id);
+            if (node) visibleNodes.push(node);
+          });
+        });
+        visibleEdgesCache = focusEdges(new Set(focusLayout.keys()), focus.parentEdges);
       } else {
         selectedId = null;
+        focusLayers = [];
+        focusLayout = new Map();
         visibleNodes = topNodes.slice();
+        const ids = new Set(visibleNodes.map(function (node) { return node.id; }));
+        visibleEdgesCache = visibleEdges(ids);
       }
-      const ids = new Set(visibleNodes.map(function (node) { return node.id; }));
-      visibleNodes = visibleNodes.slice();
-      visibleEdgesCache = visibleEdges(ids);
       updateStatus();
     }
 
@@ -2062,7 +2144,8 @@
       if (status) {
         if (selectedId) {
           status.textContent =
-            "DEPTH " + depth + " · " + visibleNodes.length + " NODES · 点击焦点节点返回全局";
+            "DEPTH " + depth + " · " + Math.max(0, focusLayers.length - 1) +
+            " 层 · " + visibleNodes.length + " NODES";
         } else {
           status.textContent =
             "TOP " + Math.min(topCount, sourceNodes.length) +
@@ -2070,7 +2153,9 @@
         }
       }
       if (hint) {
-        hint.textContent = "悬停看详情 · 点击展开邻居 · 再次点击返回全局";
+        hint.textContent = selectedId
+          ? "每层最多 " + VIZ_FOCUS_LAYER_LIMIT + " 个强关联关键词 · 点击焦点节点返回全局"
+          : "悬停看详情 · 点击展开邻居 · 再次点击返回全局";
       }
       canvas.setAttribute(
         "aria-label",
@@ -2098,8 +2183,8 @@
       let minY = Infinity;
       let maxY = -Infinity;
       nodes.forEach(function (node) {
-        const x = Number(node.x) || 0;
-        const y = Number(node.y) || 0;
+        const x = nodeX(node);
+        const y = nodeY(node);
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -2119,14 +2204,38 @@
       };
     }
 
-    function screenX(node) { return Number(node.x || 0) * transform.scale + transform.offsetX; }
-    function screenY(node) { return Number(node.y || 0) * transform.scale + transform.offsetY; }
+    function nodeX(node) {
+      const focused = selectedId && focusLayout.get(node.id);
+      return focused ? focused.x : (Number(node.x) || 0);
+    }
+
+    function nodeY(node) {
+      const focused = selectedId && focusLayout.get(node.id);
+      return focused ? focused.y : (Number(node.y) || 0);
+    }
+
+    function screenX(node) { return nodeX(node) * transform.scale + transform.offsetX; }
+    function screenY(node) { return nodeY(node) * transform.scale + transform.offsetY; }
 
     function draw() {
       if (!layoutReady) return;
       resizeCanvas();
       computeTransform(visibleNodes);
       context.clearRect(0, 0, width, height);
+      if (selectedId && focusLayers.length > 1) {
+        context.save();
+        context.strokeStyle = "rgba(72, 57, 36, 0.2)";
+        context.lineWidth = 0.9;
+        context.setLineDash([3, 5]);
+        for (let level = 1; level < focusLayers.length; level += 1) {
+          const radius = VIZ_FOCUS_RING_GAP * level * transform.scale;
+          if (radius < 3) continue;
+          context.beginPath();
+          context.arc(transform.offsetX, transform.offsetY, radius, 0, Math.PI * 2);
+          context.stroke();
+        }
+        context.restore();
+      }
       const visibleIds = new Set(visibleNodes.map(function (node) { return node.id; }));
 
       context.lineCap = "round";
