@@ -552,8 +552,11 @@
             body +
           "</div>" +
         "</div>" +
+        '<button class="view__close" type="button" data-close="true" aria-label="关闭">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg>' +
+        "</button>" +
         after +
-      "</section>"
+        "</section>"
     );
   }
 
@@ -567,9 +570,9 @@
 
   function memoryViewAsBook(memoryId) {
     const memory = MEMORIES[memoryId];
-    if (!memory) return floatingFrameView("float.html?v=20261217b", "记忆浮现：三本记忆手册", "记忆浮现");
+    if (!memory) return floatingFrameView("float.html?v=20261229a", "记忆浮现：三本记忆手册", "记忆浮现");
     return floatingFrameView(
-      "float.html?memory=" + encodeURIComponent(memoryId) + "&v=20261217b",
+      "float.html?memory=" + encodeURIComponent(memoryId) + "&v=20261229a",
       memory.title + " · 翻开的记忆",
       "记忆：" + memory.title
     );
@@ -580,7 +583,7 @@
       case "countdown":
         return countdownView();
       case "surfacing":
-    return floatingFrameView("float.html?v=20261217b", "记忆浮现：三本记忆手册", "记忆浮现");
+    return floatingFrameView("float.html?v=20261229a", "记忆浮现：三本记忆手册", "记忆浮现");
       case "visualization":
         return visualizationView();
       case "library":
@@ -631,6 +634,7 @@
     currentViewOptions = opts;
     viewLayer.innerHTML = html;
     viewLayer.hidden = false;
+    document.body.classList.add("is-view-open");
     syncModalState();
     bindView(type, opts);
     if (type === "library") {
@@ -662,6 +666,7 @@
     }
     viewLayer.hidden = true;
     viewLayer.innerHTML = "";
+    document.body.classList.remove("is-view-open");
     currentView = null;
     currentViewOptions = {};
     if (shelfFrame && shelfFrame.contentWindow) {

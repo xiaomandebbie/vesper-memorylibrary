@@ -18,7 +18,7 @@
     html.memory-entry .hero-word { display: none !important; }
   </style>
   <link rel="stylesheet" href="css/float.css?v=20261216c">
-  <link rel="stylesheet" href="css/float-custom.css?v=20261217b">
+  <link rel="stylesheet" href="css/float-custom.css?v=20261229a">
 </head>
 <body data-mode="gallery">
   <main class="stage" aria-label="记忆浮现，从记忆图书馆里抽出来的三本记忆手册">
@@ -28,7 +28,12 @@
         <span class="brand__en">The Memory Library</span>
       </span>
       <div class="nav-actions">
-        <button class="ticket-button" id="backButton" type="button">返回</button>
+        <button class="ticket-button" id="backButton" type="button" aria-label="返回上一页">
+          <span class="back-button__label">返回</span>
+          <svg class="back-button__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 5 19 19M19 5 5 19"/>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -194,15 +199,24 @@
         </div>
       </div>
     </div>
+    <button class="minimal-close reader-book__close" type="button" data-reader-close="true" aria-label="合上这本书">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg>
+    </button>
   </section>
 
   <section class="note-layer" id="noteLayer" role="dialog" aria-modal="true" aria-label="批注" hidden>
     <div class="note-layer__shade" data-note-close="true"></div>
     <div class="note-layer__stack" id="noteLayerStack" tabindex="-1"></div>
+    <button class="minimal-close note-layer__close" type="button" data-note-close="true" aria-label="关闭批注">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg>
+    </button>
   </section>
 
   <section class="edit-layer" id="annotationLayer" role="dialog" aria-modal="true" aria-labelledby="annotationHeading" hidden>
     <div class="edit-layer__shade" data-annotation-close="true"></div>
+    <button class="minimal-close edit-layer__close" type="button" data-annotation-close="true" aria-label="关闭批注编辑">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg>
+    </button>
     <form class="edit-card annotation-card" id="annotationForm">
       <header class="edit-card__head">
         <p class="eyebrow">ANNOTATE</p>
@@ -226,6 +240,9 @@
 
   <section class="edit-layer" id="editLayer" role="dialog" aria-modal="true" aria-labelledby="editHeading" hidden>
     <div class="edit-layer__shade" data-edit-close="true"></div>
+    <button class="minimal-close edit-layer__close" type="button" data-edit-close="true" aria-label="关闭编辑">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg>
+    </button>
     <form class="edit-card" id="editForm">
       <header class="edit-card__head">
         <p class="eyebrow">EDIT MEMORY</p>

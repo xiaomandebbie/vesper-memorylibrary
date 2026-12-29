@@ -87,6 +87,10 @@
   background: linear-gradient(180deg, rgba(12, 10, 8, 0.72), rgba(12, 10, 8, 0));
 }
 
+.home-page.is-view-open .home-topbar {
+  display: none;
+}
+
 .home-topbar__right {
   display: flex;
   align-items: center;

@@ -603,6 +603,90 @@ body.reader-open {
   color: #6d3528;
 }
 
+/* Minimal close controls: bare ×, no circular frame. */
+.minimal-close {
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 180ms ease;
+}
+
+.minimal-close:hover {
+  color: var(--pink-bright);
+}
+
+.minimal-close:focus-visible {
+  outline: 1px solid rgba(234, 223, 199, 0.5);
+  outline-offset: 4px;
+}
+
+.minimal-close svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+.reader-book__close,
+.note-layer__close,
+.edit-layer__close {
+  position: fixed;
+  z-index: 6;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+}
+
+#backButton .back-button__icon {
+  display: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+@media (max-width: 560px) {
+  #backButton {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    min-width: 0;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--paper);
+  }
+
+  #backButton:hover {
+    background: transparent;
+    color: var(--pink-bright);
+    transform: none;
+  }
+
+  #backButton .back-button__label {
+    display: none;
+  }
+
+  #backButton .back-button__icon {
+    display: block;
+  }
+}
+
 .reader-note.is-clickable:focus-visible {
   outline: 1px solid rgba(110, 76, 43, 0.45);
   outline-offset: 4px;
