@@ -1724,6 +1724,58 @@
     );
   }
 
+  function vizYearKeywordsView() {
+    const groups = Array.isArray(CHAT_STATS.yearKeywords)
+      ? CHAT_STATS.yearKeywords.slice()
+      : [];
+    const panels = groups.map(function (group) {
+      const keywords = Array.isArray(group.keywords) ? group.keywords.slice() : [];
+      const counts = keywords.map(function (item) { return Number(item.count) || 0; });
+      const maximum = Math.max.apply(null, counts.concat([1]));
+      const minimum = Math.min.apply(null, counts.concat([0]));
+      const words = keywords.map(function (item) {
+        const count = Number(item.count) || 0;
+        const range = maximum > minimum ? Math.sqrt(maximum) - Math.sqrt(minimum) : 1;
+        const ratio = Math.max(0, Math.min(1, range
+          ? (Math.sqrt(count) - Math.sqrt(minimum)) / range
+          : 1));
+        const size = Math.round(16 + ratio * 25);
+        return (
+          '<span class="viz-year-word" style="--viz-word-size:' + size + 'px" ' +
+            'title="' + esc(item.word) + " · 出现 " + formatNumber(count) + ' 次">' +
+            esc(item.word) + "<small>" + formatNumber(count) + "</small></span>"
+        );
+      }).join("");
+      return (
+        '<section class="viz-year" aria-label="' + esc(String(group.year)) + ' 年度聊天关键词">' +
+          '<header class="viz-year__head">' +
+            '<h4 class="viz-year__number">' + esc(String(group.year)) + "</h4>" +
+            '<span class="viz-year__meta">' + formatNumber(Number(group.messages) || 0) + " 条文字消息</span>" +
+          "</header>" +
+          '<div class="viz-year__cloud">' +
+            (words || '<span class="viz-year__empty">这一年还没有可提取的聊天词。</span>') +
+          "</div>" +
+        "</section>"
+      );
+    }).join("");
+    return (
+      '<section class="viz-page viz-page--years" data-viz-page="years" hidden>' +
+        '<div class="viz-years">' +
+          '<header class="viz-years__head">' +
+            '<div>' +
+              '<p class="viz-cutoff">YEARLY WORDS</p>' +
+              "<h3>年度聊天关键词</h3>" +
+            "</div>" +
+            '<p class="viz-years__caption">按年度取自文字聊天；字号越大，出现次数越多。只呈现聚合词频，不展示原始消息。</p>' +
+          "</header>" +
+          (panels
+            ? '<div class="viz-year-grid">' + panels + "</div>"
+            : '<p class="viz-year__empty">年度关键词还没有生成。</p>') +
+        "</div>" +
+      "</section>"
+    );
+  }
+
   function visualizationView() {
     const stats = CHAT_STATS;
     const partnerShare = percent(stats.firstStartedByPartner, stats.sessions);
@@ -1796,17 +1848,19 @@
             '<p class="viz-note">这不是聊天的复述，只是把日常折成一些安静的折线。原始聊天不会出现在网站上。</p>' +
           "</section>" +
           vizGraphView() +
+          vizYearKeywordsView() +
         "</div>" +
         '<nav class="viz-nav" aria-label="可视化翻页">' +
           '<button class="viz-nav__arrow" type="button" data-viz-page-prev aria-label="上一页" disabled>←</button>' +
           '<span class="viz-nav__meta">' +
-            '<span class="viz-nav__page" id="vizPageLabel">01 / 02</span>' +
+          '<span class="viz-nav__page" id="vizPageLabel">01 / 03</span>' +
             '<span class="viz-nav__name" id="vizPageName">聊天统计</span>' +
           "</span>" +
           '<button class="viz-nav__arrow" type="button" data-viz-page-next aria-label="下一页：关键词网络">→</button>' +
         "</nav>" +
         '<p class="viz-foot" data-viz-foot="stats">数据来自 ' + formatNumber(stats.total) + " 条聊天消息的聚合统计。</p>" +
         '<p class="viz-foot" data-viz-foot="graph" hidden>关键词来自已审核记忆的标签；连线表示它们共同出现在同一条记忆里。</p>' +
+        '<p class="viz-foot" data-viz-foot="years" hidden>关键词按年度取自文字聊天，按词频与 TF-IDF 提取；不展示原始消息。</p>' +
       "</div>";
     return viewShell("view--visualization", "03 / FIGURES", "记忆可视化", body, { frameClass: "view__frame--visualization" });
   }
@@ -1822,6 +1876,12 @@
     const next = view.querySelector("[data-viz-page-next]");
     const pageLabel = view.querySelector("#vizPageLabel");
     const pageName = view.querySelector("#vizPageName");
+    const pageOrder = ["stats", "graph", "years"];
+    const pageNames = {
+      stats: "聊天统计",
+      graph: "关键词网络",
+      years: "年度关键词"
+    };
     let page = "stats";
     let graph = null;
 
@@ -1832,18 +1892,35 @@
     }
 
     function setPage(target, animate) {
-      page = target === "graph" ? "graph" : "stats";
+      page = pageOrder.indexOf(target) >= 0 ? target : "stats";
+      const index = pageOrder.indexOf(page);
+      const last = pageOrder.length - 1;
       pages.forEach(function (item) {
         item.hidden = item.dataset.vizPage !== page;
       });
-      book.classList.toggle("is-graph", page === "graph");
+      book.classList.toggle("is-single", page !== "stats");
       foots.forEach(function (item) {
         item.hidden = item.dataset.vizFoot !== page;
       });
-      if (pageLabel) pageLabel.textContent = page === "graph" ? "02 / 02" : "01 / 02";
-      if (pageName) pageName.textContent = page === "graph" ? "关键词网络" : "聊天统计";
-      if (prev) prev.disabled = page === "stats";
-      if (next) next.disabled = page === "graph";
+      if (pageLabel) {
+        pageLabel.textContent =
+          String(index + 1).padStart(2, "0") + " / " + String(pageOrder.length).padStart(2, "0");
+      }
+      if (pageName) pageName.textContent = pageNames[page];
+      if (prev) {
+        prev.disabled = index === 0;
+        prev.setAttribute(
+          "aria-label",
+          index > 0 ? "上一页：" + pageNames[pageOrder[index - 1]] : "上一页"
+        );
+      }
+      if (next) {
+        next.disabled = index === last;
+        next.setAttribute(
+          "aria-label",
+          index < last ? "下一页：" + pageNames[pageOrder[index + 1]] : "下一页"
+        );
+      }
       if (animate) {
         book.classList.remove("is-turning");
         void book.offsetWidth;
@@ -1859,8 +1936,18 @@
       }
     }
 
-    if (prev) prev.addEventListener("click", function () { setPage("stats", true); });
-    if (next) next.addEventListener("click", function () { setPage("graph", true); });
+    if (prev) {
+      prev.addEventListener("click", function () {
+        const index = pageOrder.indexOf(page);
+        if (index > 0) setPage(pageOrder[index - 1], true);
+      });
+    }
+    if (next) {
+      next.addEventListener("click", function () {
+        const index = pageOrder.indexOf(page);
+        if (index >= 0 && index < pageOrder.length - 1) setPage(pageOrder[index + 1], true);
+      });
+    }
     setPage("stats", false);
   }
 
