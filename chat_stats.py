@@ -2,35 +2,12 @@
 from __future__ import annotations
 
 import sqlite3
-import re
-from collections import Counter, defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 
 LOCAL_TZ = timezone(timedelta(hours=8))
 SESSION_GAP_SECONDS = 30 * 60
-YEAR_KEYWORD_LIMIT = 20
-YEAR_KEYWORD_STOPWORDS = frozenset(
-    """
-    我们 你们 他们 她们 它们 自己 这个 那个 这些 那些 这里 那里 这样 那样 这么 那么
-    什么 怎么 为什么 哪里 哪儿 谁 多少 几个 一点 一下 一会儿 一些 一直 一定 一起
-    然后 但是 可是 不过 因为 所以 如果 虽然 而且 或者 还是 就是 只是 已经 刚才 现在
-    今天 明天 昨天 时候 马上 可能 应该 真的 好像 感觉 觉得 知道 可以 不要 不会 不能
-    不是 没有 有没有 是不是 怎么办 怎么回事 什么的 好的 好吧 行吧 没事 没关系 谢谢
-    对不起 辛苦 哈哈哈 哈哈哈哈 嘿嘿 呵呵 嗯嗯 是呀 对呀 好呀 好的呢 不行 不说 不想
-    不像 还有 有点 看看 干什么 怎么样 怎么啦 怎么了 怎么这么 这么点 这么多 那么点
-    那么多 晚上 好好 一会 之前 一个 确实 居然 啧啧 一般 当时 早上 中午 下午 夜里
-    凌晨 周末 今年 明年 去年 最近 以后 以前 刚刚 东西 事情 时间 地方 样子 想想 说说
-    聊聊 问问 试试 必须 肯定 其实 反正 当然 果然 竟然 似乎 因为 所以 但是 不过 然后
-    而且 或者 还是 就是 只是 如果 虽然 不用 没 我 你 他 她 它 这 那
-    """.split()
-)
-YEAR_KEYWORD_SKIP_RE = re.compile(
-    r"[\d\s\(\)（）\[\]【】{}<>《》「」『』、，。,.!！?？:：;；\"“”'‘’~～·\-—/\\|@#$%^&*_+=\u3000]"
-)
-YEAR_KEYWORD_REPEAT_RE = re.compile(r"^(哈|呵|嘿|嘻|嗯|啊|哦|额|呃|呀|吧|嘛|哇|呜|咦|哎|唉|啧)+$")
-YEAR_KEYWORD_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
 
 def _fmt_ts(value: int | str | None) -> str:
@@ -41,69 +18,6 @@ def _fmt_ts(value: int | str | None) -> str:
         return datetime.fromtimestamp(timestamp, LOCAL_TZ).strftime("%Y.%m.%d %H:%M")
     except (TypeError, ValueError):
         return ""
-
-
-def _year_keywords(con: sqlite3.Connection) -> list[dict]:
-    """Return the most distinctive chat words for each calendar year."""
-    try:
-        import jieba
-        import jieba.analyse
-    except Exception:
-        return []
-
-    counts: dict[str, Counter[str]] = defaultdict(Counter)
-    messages: Counter[str] = Counter()
-    totals: Counter[str] = Counter()
-    for content, created_at in con.execute(
-        """
-        SELECT content, created_at
-        FROM chat_messages
-        WHERE message_type = 1 AND length(content) > 0
-        """
-    ):
-        text = str(content or "")
-        if not text:
-            continue
-        year = str(datetime.fromtimestamp(int(created_at or 0), LOCAL_TZ).year)
-        messages[year] += 1
-        for raw in jieba.cut(text, cut_all=False):
-            word = str(raw or "").strip().lower()
-            if len(word) < 2 or len(word) > 16:
-                continue
-            if word in YEAR_KEYWORD_STOPWORDS:
-                continue
-            if not YEAR_KEYWORD_CJK_RE.search(word):
-                continue
-            if YEAR_KEYWORD_SKIP_RE.search(word) or YEAR_KEYWORD_REPEAT_RE.match(word):
-                continue
-            counts[year][word] += 1
-            totals[year] += 1
-
-    if not counts:
-        return []
-    tfidf = getattr(jieba.analyse, "default_tfidf", None)
-    result: list[dict] = []
-    for year in sorted(counts, reverse=True):
-        total = max(1, totals[year])
-        ranked = sorted(
-            counts[year].items(),
-            key=lambda item: (
-                -(item[1] * (tfidf.idf_freq.get(item[0], tfidf.median_idf) if tfidf else 1) / total),
-                -item[1],
-                item[0],
-            ),
-        )
-        result.append(
-            {
-                "year": year,
-                "messages": int(messages[year]),
-                "keywords": [
-                    {"word": word, "count": int(count)}
-                    for word, count in ranked[:YEAR_KEYWORD_LIMIT]
-                ],
-            }
-        )
-    return result
 
 
 def build_chat_stats(chat_db: str | Path) -> dict:
@@ -212,7 +126,6 @@ def build_chat_stats(chat_db: str | Path) -> dict:
             "peakHour": peak_hour,
             "peakMonth": peak_month[0],
             "peakMonthCount": peak_month[1],
-            "yearKeywords": _year_keywords(con),
             "source": "chat.db",
         }
     finally:
